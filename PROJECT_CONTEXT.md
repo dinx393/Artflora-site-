@@ -17,6 +17,9 @@
 - Репозиторий: https://github.com/dinx393/Artflora-site-
 - Актуальная линия разработки: `claude/project-thread-b45kuf`. На 2026-11-17 локальная ветка безопасно подтянута fast-forward до `216be08`; старая открытая ветка `claude/project-thread-yjjmyd` была её предком и не содержит последних функций.
 - Продакшен — PHP 8.1+ и MySQL, рабочий код в `php/`. Next.js/TypeScript/PostgreSQL (`src/`, `prisma/`) — резерв и дополнительный ориентир.
+- Обычное обновление продакшена в Shell-клиенте hoster.by:
+  `/opt/alt/php85/usr/bin/php ~/install.php artflora.by`
+  Команда запускается после того, как нужные изменения отправлены в актуальную ветку GitHub.
 
 ## Где что находится
 
