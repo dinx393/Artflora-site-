@@ -264,7 +264,10 @@ final class Delivery
 
     public static function pickupDiscountKop(int $goodsKop, array $cfg): int
     {
-        return (int) round($goodsKop * $cfg['pickupDiscountPct'] / 100);
+        // Самовывоз оплачивают в салоне, поэтому итог округляем до целого BYN.
+        // Скидка — разница между полной стоимостью и этим округлённым итогом.
+        $totalKop = (int) round($goodsKop * (100 - $cfg['pickupDiscountPct']) / 100 / 100) * 100;
+        return $goodsKop - $totalKop;
     }
 
     // Минимальная цена доставки — для надписи «Доставка от 6 BYN».
