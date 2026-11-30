@@ -91,7 +91,17 @@ $o = $order;
    Один раз на заказ: если страницу обновили или открыли ещё раз, цель не повторяется. */
 $goal = [
     'number' => (int) $o['number'],
-    'ym' => ['order_price' => $o['totalKop'] / 100, 'currency' => 'BYN', 'order_id' => (string) $o['number']],
+    'ym' => [
+        'funnel_step' => 'order',
+        'order_price' => $o['totalKop'] / 100,
+        'currency' => 'BYN',
+        'order_id' => (string) $o['number'],
+        'bouquet_name' => implode(' | ', array_column($o['items'], 'name')),
+        'bouquet_count' => array_sum(array_column($o['items'], 'qty')),
+        'delivery_method' => $o['deliveryMethod'] === 'PICKUP' ? 'pickup' : 'delivery',
+        'pickup_shop' => $o['deliveryMethod'] === 'PICKUP' ? ($o['shop'] ?? '') : '',
+        'traffic_source' => $o['source'] ?? '',
+    ],
     'fb' => ['value' => $o['totalKop'] / 100, 'currency' => 'BYN', 'content_type' => 'product', 'num_items' => array_sum(array_column($o['items'], 'qty'))],
 ];
 ?>

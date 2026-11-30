@@ -5,8 +5,6 @@
   if (!root) return;
   var cfg = JSON.parse(document.getElementById("checkout-config").textContent);
   var Cart = window.ArtfloraCart;
-  // Цель «Начал оформление»: открыл корзину, в которой есть букеты
-  if (Cart.get().lines.length) window.ArtfloraGoalOnce("checkout", { ym: "checkout", fb: "InitiateCheckout" });
   var $ = function (sel) { return root.querySelector(sel); };
   var $$ = function (sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
 
@@ -133,6 +131,26 @@
   }
   function digits(s) { return s.replace(/\D/g, ""); }
 
+  // Единые безопасные параметры воронки. Телефоны, адреса и имена клиентов
+  // в аналитику не отправляем — только товары, сумма, способ получения и источник.
+  function analyticsParams(step) {
+    var t = st.totals;
+    var lines = t && t.priced ? t.priced.lines : [];
+    var goods = t && t.priced ? t.priced.bouquetsKop + t.priced.addonsKop : 0;
+    return {
+      funnel_step: step,
+      bouquet_id: lines.map(function (l) { return String(l.bouquetId); }).join(","),
+      bouquet_name: lines.map(function (l) { return l.name; }).join(" | "),
+      bouquet_count: lines.reduce(function (sum, l) { return sum + l.qty; }, 0),
+      cart_value: goods / 100,
+      order_value: t ? t.totalKop / 100 : goods / 100,
+      currency: "BYN",
+      delivery_method: st.method === "PICKUP" ? "pickup" : "delivery",
+      pickup_shop: st.method === "PICKUP" ? st.shop : "",
+      traffic_source: window.ArtfloraSource ? window.ArtfloraSource() : ""
+    };
+  }
+
   // ---- Пересчёт на сервере при каждом изменении корзины, способа или района ----
   var ctrl = null;
   function refresh() {
@@ -175,6 +193,8 @@
           Cart.set(c); // onChange ниже запустит пересчёт, а надпись «Закончились…» останется
           st.removedNote = t.priced.removed;
         }
+        // Просмотр корзины — отдельное событие. Оно больше не считается началом оформления.
+        window.ArtfloraGoalOnce("cart-view", { ym: "cart_view", params: analyticsParams("cart_view") });
         render();
       })
       .catch(function () {});
@@ -448,6 +468,7 @@
     var unknown = st.method === "DELIVERY" && st.unknown;
     st.error = null;
     st.sending = true;
+    window.ArtfloraGoalOnce("order-submit", { ym: "order_submit", params: analyticsParams("order_submit") });
     render();
     fetch("/api/orders", {
       method: "POST",
@@ -486,12 +507,20 @@
           return;
         }
         st.error = { text: r.error || "Не получилось оформить заказ", field: r.field };
+        window.ArtfloraGoal({
+          ym: "order_error",
+          params: Object.assign(analyticsParams("order_error"), { error_field: r.field || "server" })
+        });
         if (r.field === "address" || r.field === "slot") st.step = 1;
         if (r.field && (r.field.indexOf("customer") === 0 || r.field === "company" || r.field === "recipientPhone")) st.step = 2;
         if (r.removed) refresh();
       })
       .catch(function () {
         st.error = { text: "Нет связи с сайтом. Проверьте интернет и попробуйте ещё раз" };
+        window.ArtfloraGoal({
+          ym: "order_error",
+          params: Object.assign(analyticsParams("order_error"), { error_field: "network" })
+        });
       })
       .then(function () {
         st.sending = false;
@@ -501,7 +530,12 @@
 
   // ---- События ----
   $$("[data-co-method]").forEach(function (b) {
-    b.addEventListener("click", function () { st.method = b.getAttribute("data-co-method"); refresh(); render(); });
+    b.addEventListener("click", function () {
+      st.method = b.getAttribute("data-co-method");
+      refresh();
+      render();
+      window.ArtfloraGoal({ ym: "delivery_method", params: analyticsParams("delivery_method") });
+    });
   });
   $("[data-co-unknown]").addEventListener("change", function (e) { st.unknown = e.target.checked; refresh(); render(); });
   document.addEventListener("zmap:place", function (e) {
@@ -539,7 +573,18 @@
     render();
   });
   $$("[data-co-submit]").forEach(function (b) { b.addEventListener("click", submit); });
-  $("[data-co-next]").addEventListener("click", function () { st.step = 2; render(); window.scrollTo({ top: 0 }); });
+  $("[data-co-next]").addEventListener("click", function () {
+    st.step = 2;
+    var p = analyticsParams("checkout");
+    window.ArtfloraGoalOnce("checkout", {
+      ym: "checkout",
+      params: p,
+      fb: "InitiateCheckout",
+      fbParams: { value: p.order_value, currency: "BYN", num_items: p.bouquet_count }
+    });
+    render();
+    window.scrollTo({ top: 0 });
+  });
   $("[data-co-back]").addEventListener("click", function () { st.step = 1; render(); });
 
   // Корзину поменяли (здесь или в другой вкладке): пересчитать. Текст открытки цен не меняет.
