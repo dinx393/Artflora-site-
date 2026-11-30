@@ -130,35 +130,105 @@
   };
   window.afGoalsFlush = sendGoals;
 
-  // Откуда пришёл покупатель — уходит вместе с заказом, видно в админке и Telegram (решение 2026-11-01).
-  // Запоминаем на 30 дней: метку из рекламной ссылки (utm_source / utm_campaign) или сайт, с которого перешли.
-  // Реклама перезаписывает прежний источник, поиск и соцсети — только если ничего не запомнено.
+  // Атрибуция заказа: первый и последний значимый источник, ClientID Метрики и короткий путь по сайту.
+  // Личные данные и содержимое форм сюда не попадают. История хранится 30 дней и максимум 60 событий.
+  var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_TTL = 30 * 86400000;
+  function attrText(v, max) { return typeof v === "string" ? v.trim().slice(0, max) : ""; }
+  function attrRead() {
+    try {
+      var a = JSON.parse(localStorage.getItem(ATTR_KEY) || "null");
+      if (!a || a.v !== 2 || Date.now() - Number(a.updatedAt || 0) > ATTR_TTL) return null;
+      a.events = Array.isArray(a.events) ? a.events.slice(-60) : [];
+      return a;
+    } catch (e) { return null; }
+  }
+  function attrWrite(a) {
+    a.updatedAt = Date.now();
+    a.events = (a.events || []).slice(-60);
+    try { localStorage.setItem(ATTR_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  function attrPath() {
+    // Не сохраняем query string: в нём могут быть служебные токены. UTM лежат отдельно.
+    return attrText(location.pathname || "/", 300);
+  }
+  function attrLabelName() {
+    var h = document.querySelector("main h1, h1");
+    return h ? attrText(h.textContent, 160) : attrText(document.title, 160);
+  }
+  function attrCurrent() {
+    var p = new URLSearchParams(location.search), ref = "", host = "", label = "", kind = "direct";
+    try {
+      ref = document.referrer || "";
+      host = ref ? new URL(ref).hostname.replace(/^www\./, "") : "";
+      if (host === location.hostname.replace(/^www\./, "")) { ref = ""; host = ""; }
+    } catch (e) { ref = ""; host = ""; }
+    var source = attrText(p.get("utm_source") || "", 120);
+    var medium = attrText(p.get("utm_medium") || "", 120);
+    var campaign = attrText(p.get("utm_campaign") || "", 160);
+    var content = attrText(p.get("utm_content") || "", 160);
+    var term = attrText(p.get("utm_term") || "", 160);
+    var clickId = p.get("yclid") ? "yclid" : p.get("gclid") ? "gclid" : p.get("fbclid") ? "fbclid" : "";
+    if (source) {
+      label = source + (campaign ? " / " + campaign : "") + (content ? " / " + content : "");
+      kind = "utm";
+    } else if (clickId === "yclid") { label = "Реклама Яндекса"; kind = "ad"; }
+    else if (clickId === "gclid") { label = "Реклама Google"; kind = "ad"; }
+    else if (clickId === "fbclid") { label = "Instagram / Facebook"; kind = "ad"; }
+    else if (host) {
+      label = /yandex|ya\.ru/.test(host) ? (/maps/.test(ref) ? "Яндекс Карты" : "Поиск Яндекс")
+        : /google/.test(host) ? "Поиск Google" : /instagram/.test(host) ? "Instagram"
+        : /facebook|fb\./.test(host) ? "Facebook" : /2gis/.test(host) ? "2ГИС" : host;
+      kind = "referrer";
+    } else label = "Прямой заход";
+    return {
+      label: attrText(label, 255), kind: kind, source: source, medium: medium, campaign: campaign,
+      content: content, term: term, clickId: clickId, referrer: attrText(ref, 500),
+      landing: attrPath(), at: Date.now()
+    };
+  }
+  function attrEvent(type, data) {
+    var a = attrRead();
+    if (!a) return;
+    data = data || {};
+    var ev = { type: attrText(type, 30), path: attrPath(), at: Date.now() };
+    ["name", "size", "method", "shop"].forEach(function (k) { if (data[k] != null) ev[k] = attrText(String(data[k]), 160); });
+    if (data.bouquetId != null) ev.bouquetId = Math.max(0, parseInt(data.bouquetId, 10) || 0);
+    var prev = a.events && a.events[a.events.length - 1];
+    if (prev && prev.type === ev.type && prev.path === ev.path && prev.name === ev.name && Date.now() - prev.at < 30000) return;
+    a.events = (a.events || []).concat([ev]).slice(-60);
+    attrWrite(a);
+  }
   (function () {
-    var KEY_SRC = "af-source", p = new URLSearchParams(location.search), src = "", strong = false;
-    if (p.get("utm_source")) { src = p.get("utm_source") + (p.get("utm_campaign") ? " / " + p.get("utm_campaign") : ""); strong = true; }
-    else if (p.get("yclid")) { src = "Реклама Яндекса"; strong = true; }
-    else if (p.get("gclid")) { src = "Реклама Google"; strong = true; }
-    else if (p.get("fbclid")) src = "Instagram / Facebook";
-    else if (document.referrer) {
-      var h = "";
-      try { h = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
-      if (h && h !== location.hostname) {
-        src = /yandex|ya\.ru/.test(h) ? (/maps/.test(document.referrer) ? "Яндекс Карты" : "Поиск Яндекс")
-          : /google/.test(h) ? "Поиск Google" : /instagram/.test(h) ? "Instagram" : /facebook|fb\./.test(h) ? "Facebook"
-          : /2gis/.test(h) ? "2ГИС" : h;
-      }
+    var current = attrCurrent(), a = attrRead();
+    if (!a) {
+      var legacy = null;
+      try { legacy = JSON.parse(localStorage.getItem(ATTR_OLD_KEY) || "null"); } catch (e) {}
+      var first = legacy && legacy.s && Date.now() - Number(legacy.t || 0) <= ATTR_TTL
+        ? { label: attrText(legacy.s, 255), kind: "legacy", source: "", medium: "", campaign: "", content: "", term: "", clickId: "", referrer: "", landing: attrPath(), at: Number(legacy.t) || Date.now() }
+        : current;
+      a = { v: 2, first: first, last: first, clientId: "", events: [], updatedAt: Date.now() };
     }
-    try {
-      var old = JSON.parse(localStorage.getItem(KEY_SRC) || "null");
-      if (old && Date.now() - old.t > 30 * 86400000) old = null;
-      if (src && (strong || !old)) localStorage.setItem(KEY_SRC, JSON.stringify({ s: src.slice(0, 100), t: Date.now() }));
-    } catch (e) {}
+    // Прямой возврат не стирает последнюю рекламу/поиск. Если значимого источника ещё не было — он честно прямой.
+    if (current.kind !== "direct" || !a.last) a.last = current;
+    attrWrite(a);
+    attrEvent("page", { name: attrLabelName() });
   })();
+  window.ArtfloraJourney = attrEvent;
+  window.ArtfloraAttribution = function () { return attrRead(); };
   window.ArtfloraSource = function () {
+    var a = attrRead();
+    return a && a.last && a.last.label ? a.last.label : "Прямой заход";
+  };
+  window.ArtfloraCaptureMetrikaClientId = function () {
+    if (!window.ym || !window.afYmId) return;
     try {
-      var v = JSON.parse(localStorage.getItem("af-source") || "null");
-      return v && Date.now() - v.t <= 30 * 86400000 ? v.s : "";
-    } catch (e) { return ""; }
+      window.ym(window.afYmId, "getClientID", function (id) {
+        id = attrText(String(id || ""), 64);
+        if (!id || !/^[\w.-]+$/.test(id)) return;
+        var a = attrRead();
+        if (a) { a.clientId = id; attrWrite(a); }
+      });
+    } catch (e) {}
   };
 
   // ArtfloraCart.add({ bouquetId: 5, size: "M", qty: 1 }, "текст открытки")
@@ -175,6 +245,9 @@
       else c.lines.push({ bouquetId: line.bouquetId, size: line.size, qty: line.qty });
       if (cardText && cardText.trim()) c.cardText = cardText;
       write(c);
+      if (window.ArtfloraJourney) window.ArtfloraJourney("add_to_cart", {
+        bouquetId: line.bouquetId, name: line.name || "", size: line.size || ""
+      });
       window.ArtfloraGoal({
         ym: "busket",
         params: {

@@ -169,6 +169,56 @@ final class Checkout
         return null;
     }
 
+    // Анонимная история до заказа. Браузер присылает только источник, ClientID Метрики и действия на сайте;
+    // телефоны, адреса, значения форм и полный query string сюда не принимаем.
+    public static function parseAttribution(mixed $raw): array
+    {
+        $cut = function (mixed $v, int $max): string {
+            if (!is_string($v)) return '';
+            return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]/u', '', $v)), 0, $max);
+        };
+        $point = function (mixed $rawPoint) use ($cut): ?array {
+            if (!is_array($rawPoint)) return null;
+            $kind = $cut($rawPoint['kind'] ?? '', 20);
+            if (!in_array($kind, ['utm', 'ad', 'referrer', 'direct', 'legacy'], true)) $kind = '';
+            $at = $rawPoint['at'] ?? 0;
+            return [
+                'label' => $cut($rawPoint['label'] ?? '', 255) ?: 'Прямой заход',
+                'kind' => $kind,
+                'source' => $cut($rawPoint['source'] ?? '', 120),
+                'medium' => $cut($rawPoint['medium'] ?? '', 120),
+                'campaign' => $cut($rawPoint['campaign'] ?? '', 160),
+                'content' => $cut($rawPoint['content'] ?? '', 160),
+                'term' => $cut($rawPoint['term'] ?? '', 160),
+                'clickId' => in_array($rawPoint['clickId'] ?? '', ['yclid', 'gclid', 'fbclid'], true) ? $rawPoint['clickId'] : '',
+                'referrer' => $cut($rawPoint['referrer'] ?? '', 500),
+                'landing' => $cut($rawPoint['landing'] ?? '', 300),
+                'at' => is_int($at) && $at > 0 ? $at : 0,
+            ];
+        };
+        if (!is_array($raw)) return ['first' => null, 'last' => null, 'clientId' => '', 'events' => []];
+        $clientId = $cut($raw['clientId'] ?? '', 64);
+        if ($clientId !== '' && !preg_match('/^[\w.-]+$/', $clientId)) $clientId = '';
+        $events = [];
+        $allowed = ['page', 'add_to_cart', 'cart_view', 'checkout', 'order_submit', 'delivery_method'];
+        foreach (array_slice(is_array($raw['events'] ?? null) ? $raw['events'] : [], -60) as $event) {
+            if (!is_array($event) || !in_array($event['type'] ?? '', $allowed, true)) continue;
+            $at = $event['at'] ?? 0;
+            $e = [
+                'type' => $event['type'],
+                'path' => $cut($event['path'] ?? '', 300),
+                'name' => $cut($event['name'] ?? '', 160),
+                'at' => is_int($at) && $at > 0 ? $at : 0,
+            ];
+            if (isset($event['bouquetId']) && is_int($event['bouquetId']) && $event['bouquetId'] > 0) $e['bouquetId'] = $event['bouquetId'];
+            foreach (['size', 'method', 'shop'] as $key) {
+                if (($value = $cut($event[$key] ?? '', 160)) !== '') $e[$key] = $value;
+            }
+            $events[] = $e;
+        }
+        return ['first' => $point($raw['first'] ?? null), 'last' => $point($raw['last'] ?? null), 'clientId' => $clientId, 'events' => $events];
+    }
+
     // Проверка заявки из браузера (как orderSchema в checkout.ts).
     // Удачно — ['ok' => true, 'order' => чистые данные]; иначе ['ok' => false, 'error', 'field'].
     public static function validate(mixed $raw): array
@@ -195,6 +245,11 @@ final class Checkout
             if (mb_strlen($v) > $max) return $bad('Слишком длинный текст, сократите', $k);
             $o[$k] = $v;
         }
+        $o['attribution'] = self::parseAttribution($raw['attribution'] ?? null);
+        // Новая атрибуция надёжнее старого поля source. Для старых вкладок оставляем прежний fallback.
+        $lastSource = $o['attribution']['last']['label'] ?? '';
+        if ($lastSource !== '') $o['source'] = mb_substr($lastSource, 0, 100);
+        if ($o['source'] === '') $o['source'] = 'Прямой заход';
         foreach (['addressUnknown', 'callRecipient', 'anonymous'] as $k) $o[$k] = $bool($k);
 
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $o['date'])) return $bad('Выберите дату', 'date');
@@ -318,6 +373,10 @@ final class Checkout
                     'cardText' => in_array('card', array_column($t['priced']['addons'], 'code'), true) ? $o['cart']['cardText'] : '',
                     'comment' => $o['comment'],
                     'source' => $o['source'],
+                    'sourceFirst' => mb_substr($o['attribution']['first']['label'] ?? $o['source'], 0, 255),
+                    'sourceLast' => mb_substr($o['attribution']['last']['label'] ?? $o['source'], 0, 255),
+                    'metrikaClientId' => $o['attribution']['clientId'],
+                    'journey' => Db::json($o['attribution']),
                     'deliveryMethod' => $o['method'],
                     'address' => $o['method'] === 'DELIVERY' && !$unknown ? Text::fullAddress($o) : '',
                     'addressUnknown' => (int) $unknown,
