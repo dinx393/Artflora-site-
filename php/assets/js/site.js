@@ -177,7 +177,16 @@
       write(c);
       window.ArtfloraGoal({
         ym: "busket",
-        params: { bouquet_id: String(line.bouquetId), bouquet_name: line.name || "", bouquet_size: line.size || "", bouquet_price: (Number(line.priceKop) || 0) / 100 },
+        params: {
+          funnel_step: "add_to_cart",
+          bouquet_id: String(line.bouquetId),
+          bouquet_name: line.name || "",
+          bouquet_size: line.size || "",
+          bouquet_price: (Number(line.priceKop) || 0) / 100,
+          quantity: Number(line.qty) || 1,
+          from_page: location.pathname,
+          traffic_source: window.ArtfloraSource ? window.ArtfloraSource() : ""
+        },
         fb: "AddToCart",
         fbParams: { content_ids: [String(line.bouquetId)], content_name: line.name || "", content_type: "product", value: (Number(line.priceKop) || 0) / 100, currency: "BYN" }
       });
