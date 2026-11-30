@@ -19,6 +19,33 @@ test('заявка: пробелы убраны, телефон только ц�
     eq($v['order']['customerName'], 'Анна');
     eq($v['order']['customerPhone'], '+375291112233');
 });
+test('заказ сохраняет безопасную атрибуцию и путь без данных форм', function () use ($order) {
+    $raw = [
+        'first' => ['label' => 'instagram / skidka_nov2026', 'kind' => 'utm', 'source' => 'instagram', 'medium' => 'paid_social',
+            'campaign' => 'skidka_nov2026', 'content' => 'story', 'landing' => '/catalog/', 'referrer' => 'https://instagram.com/', 'at' => 1796030000000],
+        'last' => ['label' => 'Поиск Яндекс', 'kind' => 'referrer', 'landing' => '/bouquet/rozy/', 'at' => 1796030100000],
+        'clientId' => '123456789.987654321',
+        'events' => [
+            ['type' => 'page', 'path' => '/bouquet/rozy/', 'name' => '25 роз', 'at' => 1796030100000, 'phone' => '+375291112233'],
+            ['type' => 'add_to_cart', 'path' => '/bouquet/rozy/', 'name' => '25 роз', 'bouquetId' => 4, 'size' => 'M', 'at' => 1796030200000],
+            ['type' => 'unknown', 'path' => '/secret', 'name' => 'не сохранять', 'at' => 1],
+        ],
+    ];
+    $a = Checkout::parseAttribution($raw);
+    eq($a['first']['campaign'], 'skidka_nov2026');
+    eq($a['clientId'], '123456789.987654321');
+    eq(count($a['events']), 2);
+    eq(isset($a['events'][0]['phone']), false, 'произвольные поля не сохраняются');
+    $v = Checkout::validate(['attribution' => $raw] + $order);
+    eq($v['order']['source'], 'Поиск Яндекс');
+    eq($v['order']['attribution']['first']['label'], 'instagram / skidka_nov2026');
+});
+test('без меток источник заказа обозначается как прямой, а не неизвестный', function () use ($order) {
+    $v = Checkout::validate($order);
+    eq($v['order']['source'], 'Прямой заход');
+    eq($v['order']['attribution']['events'], []);
+    eq(Checkout::parseAttribution(['clientId' => '<script>'])['clientId'], '');
+});
 test('заявка: ошибки с полем', function () use ($order) {
     eq(Checkout::validate(['customerName' => ''] + $order)['field'], 'customerName');
     eq(Checkout::validate(['customerPhone' => '123'] + $order)['field'], 'customerPhone');

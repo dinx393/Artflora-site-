@@ -468,6 +468,10 @@
     var unknown = st.method === "DELIVERY" && st.unknown;
     st.error = null;
     st.sending = true;
+    if (window.ArtfloraJourney) window.ArtfloraJourney("order_submit", {
+      method: st.method === "PICKUP" ? "pickup" : "delivery",
+      shop: st.method === "PICKUP" ? st.shop : ""
+    });
     window.ArtfloraGoalOnce("order-submit", { ym: "order_submit", params: analyticsParams("order_submit") });
     render();
     fetch("/api/orders", {
@@ -493,6 +497,7 @@
         anonymous: st.method === "DELIVERY" && inputs.anonymous.checked,
         comment: inputs.comment.value,
         source: window.ArtfloraSource ? window.ArtfloraSource() : "",
+        attribution: window.ArtfloraAttribution ? window.ArtfloraAttribution() : null,
         payment: st.payment,
         company: st.payment === "INVOICE" ? { text: companyText.value } : null,
         consent: inputs.consent.checked,

@@ -756,6 +756,7 @@ Http::get('/admin/orders/{id}', function (string $id) {
     $o = Db::one('SELECT * FROM orders WHERE id = ?', [(int) $id]) ?? Http::abort(404);
     $o['items'] = Db::all('SELECT * FROM order_items WHERE orderId = ? ORDER BY id', [$o['id']]);
     $o['company'] = Db::fromJson($o['company'] ?? null, null);
+    $o['journey'] = Db::fromJson($o['journey'] ?? null, []);
     $shop = null;
     foreach (Settings::get('delivery')['shops'] as $s) if ($s['code'] === $o['shop']) $shop = $s;
     return admin_page('order', ['title' => "Заказ № {$o['number']}", 'o' => $o, 'shop' => $shop]);

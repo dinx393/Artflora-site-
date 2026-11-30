@@ -2,6 +2,12 @@
 // Заказ = src/app/admin/(panel)/orders/[id]/page.tsx
 $tel = fn (string $p) => '<a href="tel:' . e($p) . '">' . e(Text::phone($p)) . '</a>';
 $created = date('d.m.Y, H:i:s', strtotime($o['createdAt']));
+$journey = is_array($o['journey'] ?? null) ? $o['journey'] : [];
+$firstSource = $journey['first'] ?? null;
+$lastSource = $journey['last'] ?? null;
+$events = is_array($journey['events'] ?? null) ? $journey['events'] : [];
+$eventLabel = ['page' => 'Просмотрел', 'add_to_cart' => 'Добавил в корзину', 'cart_view' => 'Открыл корзину',
+    'checkout' => 'Начал оформление', 'delivery_method' => 'Выбрал получение', 'order_submit' => 'Отправил заказ'];
 ?>
 <a href="/admin/orders" class="small">← Все заказы</a>
 <div class="row between">
@@ -69,7 +75,40 @@ $created = date('d.m.Y, H:i:s', strtotime($o['createdAt']));
       <span><?= e($o['customerName']) ?>, <?= $tel($o['customerPhone']) ?></span>
       <?php if ($o['comment']): ?><span class="muted">Комментарий: <?= e($o['comment']) ?></span><?php endif ?>
       <span class="small muted">Заказ оформлен <?= e($created) ?></span>
-      <span class="small muted">Откуда пришёл: <?= e(($o['source'] ?? '') !== '' ? $o['source'] : 'не известно (прямой заход или старая ссылка)') ?></span>
+      <?php if ($o['emailedAt'] !== null): ?>
+        <span class="small muted">Письмо отправлено <?= e(date('d.m.Y, H:i:s', strtotime($o['emailedAt']))) ?><?= (int) $o['emailAttempts'] > 0 ? ' · после повторной попытки' : '' ?></span>
+      <?php elseif ((int) $o['emailAttempts'] > 0): ?>
+        <span class="small" style="color: var(--danger)">Письмо пока не отправлено: <?= e($o['emailError'] ?: 'почтовый сервер не ответил') ?>. Сайт повторит автоматически.</span>
+      <?php endif ?>
+      <span class="small muted">Последний источник: <?= e(($o['sourceLast'] ?? '') ?: (($o['source'] ?? '') ?: 'Прямой заход')) ?></span>
+    </div>
+    <div class="card stack" style="gap: 8px">
+      <span class="label">Путь клиента до заказа</span>
+      <div class="stack" style="gap: 3px">
+        <span><b>Первый источник:</b> <?= e(($o['sourceFirst'] ?? '') ?: ($firstSource['label'] ?? (($o['source'] ?? '') ?: 'старый заказ — данных нет'))) ?></span>
+        <span><b>Последний источник:</b> <?= e(($o['sourceLast'] ?? '') ?: ($lastSource['label'] ?? (($o['source'] ?? '') ?: 'старый заказ — данных нет'))) ?></span>
+        <?php if (!empty($firstSource['landing'])): ?><span class="small muted">Первая страница: <?= e($firstSource['landing']) ?></span><?php endif ?>
+        <?php if (!empty($firstSource['referrer'])): ?><span class="small muted" style="overflow-wrap: anywhere">Перешёл с: <?= e($firstSource['referrer']) ?></span><?php endif ?>
+        <span class="small muted">ClientID Метрики: <?= e(($o['metrikaClientId'] ?? '') ?: 'не получен (cookie не разрешены, счётчик заблокирован или старый заказ)') ?></span>
+      </div>
+      <?php if ($events): ?>
+        <div class="stack" style="gap: 6px; margin-top: 4px">
+          <?php foreach ($events as $event): ?>
+            <?php
+              $time = !empty($event['at']) ? date('d.m H:i', (int) floor($event['at'] / 1000)) : '';
+              $what = $event['name'] ?? '';
+              if ($what === '') $what = $event['path'] ?? '';
+              if (($event['type'] ?? '') === 'add_to_cart' && !empty($event['size'])) $what .= ', ' . $event['size'];
+            ?>
+            <div class="small" style="display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px">
+              <span class="muted"><?= e($time) ?></span>
+              <span><b><?= e($eventLabel[$event['type'] ?? ''] ?? 'Действие') ?>:</b> <?= e($what ?: '—') ?></span>
+            </div>
+          <?php endforeach ?>
+        </div>
+      <?php else: ?>
+        <span class="small muted">Подробный путь появится у заказов, оформленных после этого обновления.</span>
+      <?php endif ?>
     </div>
     <?php if (!empty($o['company'])): ?>
       <div class="card stack" style="gap: 6px">

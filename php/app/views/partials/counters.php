@@ -19,6 +19,11 @@ window.afCounters = function () {
   fbq('init','112703594081498');fbq('track','PageView');
   window.afYmId = 55261273;
   if (window.afGoalsFlush) window.afGoalsFlush(); // цели, которые ждали согласия (assets/js/site.js)
+  // Метрику загружает GTM не мгновенно. Сохраняем её анонимный ClientID в атрибуции заказа,
+  // когда он станет доступен; при отказе от cookie заказ всё равно сохранит UTM/реферер и путь.
+  [500, 1500, 4000, 8000].forEach(function (ms) {
+    setTimeout(function () { if (window.ArtfloraCaptureMetrikaClientId) window.ArtfloraCaptureMetrikaClientId(); }, ms);
+  });
 };
 try { if (localStorage.getItem('af-cookies') === 'yes') window.afCounters(); } catch (e) {}
 </script>
