@@ -112,7 +112,7 @@
     return out;
   }
   function priceOf(s) {
-    return s.items.length ? U.roundPriceKop(flowersKop(s) + s.packagingKop) : null;
+    return s.items.length ? U.bouquetPriceKop(flowersKop(s) + s.packagingKop, data.roundBouquetPrices) : null;
   }
   function missing(s) {
     return s.items
@@ -538,9 +538,10 @@
         else ui.render();
       }) + "></label>";
     h += '<div class="sum-row" style="border-top: 1px solid var(--line); padding-top: 10px; align-items: baseline"><b>Цена на сайте</b><span class="sum-total">' +
-      (s.items.length ? U.formatByn(U.roundPriceKop(sum + s.packagingKop)) : "—") + "</span></div>";
+      (s.items.length ? U.formatByn(U.bouquetPriceKop(sum + s.packagingKop, data.roundBouquetPrices)) : "—") + "</span></div>";
     h += '<span class="small muted">Цветы ' + U.formatByn(sum) + " + упаковка " + U.formatByn(s.packagingKop) + " = " + U.formatByn(sum + s.packagingKop) +
-      ", на сайте округляем вверх до 5 BYN. У каждого размера своя упаковка: переключите размер слева.</span></div>";
+      (data.roundBouquetPrices ? ", на сайте округляем вверх до 5 BYN." : ", это и есть цена на сайте без округления.") +
+      " У каждого размера своя упаковка: переключите размер слева.</span></div>";
 
     h += '<div class="card stack" style="gap: 10px"><span class="label">Коллекция</span><select class="input"' +
       on("change", function (e) { set({ collectionId: e.target.value ? Number(e.target.value) : null }); }) + '><option value="">Без коллекции</option>';

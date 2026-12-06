@@ -21,7 +21,7 @@ test('замена своя у каждого букета: с заменой �
         ok(in_array('test-swap-with', $slugs, true), 'с заменой — на сайте');
         ok(!in_array('test-swap-without', $slugs, true), 'без замены — скрыт');
         $v = Catalog::bySlug('test-swap-with');
-        eq($v['priceKop'], 5 * 500 + 2 * 400 + 800 + 400, 'цена прежняя (по белой), округлена до 5 BYN');
+        eq($v['priceKop'], 5 * 500 + 2 * 400 + 800, 'цена прежняя (по белой), без округления букета');
         contains($v['sizes'][0]['composition'], 'Тест-альстра розовая (вместо: тест-альстра белая) × 2');
         $cart = Checkout::priceCart(['lines' => [['bouquetId' => $with, 'size' => 'M', 'qty' => 1]], 'addons' => []]);
         eq($cart['lines'][0]['swaps'], 'Тест-альстра розовая вместо: тест-альстра белая');

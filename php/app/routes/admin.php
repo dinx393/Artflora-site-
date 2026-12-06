@@ -362,6 +362,7 @@ Http::get('/admin/bouquets/{id}', function (string $id) {
             'colors' => Settings::get('colors'), 'occasions' => Occasions::LIST, 'formats' => Occasions::FORMATS,
             'sections' => array_filter(Occasions::SECTIONS, fn ($_label, $key) => $key !== Season::SECTION || Season::editingOn(), ARRAY_FILTER_USE_BOTH),
             'shops' => admin_shops(),
+            'roundBouquetPrices' => (bool) Settings::get('shop')['roundBouquetPrices'],
             'timerHours' => Catalog::TIMER_HOURS, 'now' => date('Y-m-d H:i:s'), 'today' => ($_GET['today'] ?? '') === '1',
         ],
         'scripts' => admin_scripts('admin-bouquet.js'),
@@ -593,7 +594,11 @@ Http::get('/admin/flowers', function () {
     ], Db::all('SELECT id, name, enabled, onlyShop, occasions FROM bouquets ORDER BY id'));
     return admin_page('flowers', [
         'title' => 'Цветы',
-        'editor' => ['initial' => admin_flowers(), 'bouquets' => $bouquets, 'shops' => admin_shops(), 'stamp' => admin_stamp('flowers')],
+        'editor' => [
+            'initial' => admin_flowers(), 'bouquets' => $bouquets, 'shops' => admin_shops(),
+            'roundBouquetPrices' => (bool) Settings::get('shop')['roundBouquetPrices'],
+            'stamp' => admin_stamp('flowers'),
+        ],
         'scripts' => admin_scripts('admin-flowers.js'),
     ]);
 });
@@ -1013,6 +1018,8 @@ Http::post('/admin/settings/save', function () {
     }
     if (!admin_is_num($s['leadHours'] ?? null) || $s['leadHours'] < 0 || $s['leadHours'] > 24) admin_fail('Проверьте поля: shop → leadHours');
     $shop['leadHours'] = $s['leadHours'];
+    if (!is_bool($s['roundBouquetPrices'] ?? null)) admin_fail('Проверьте поля: shop → roundBouquetPrices');
+    $shop['roundBouquetPrices'] = $s['roundBouquetPrices'];
     if (!admin_emails_ok($shop['orderEmail'])) admin_fail('Проверьте почту для заказов');
 
     $colors = [];

@@ -86,6 +86,13 @@
       on("input", function (e) { shop.leadHours = parseFloat(e.target.value); }) + "></label>";
     h += "</div>";
 
+    h += '<div class="card stack" style="gap: 10px"><span class="label" style="font-size: 18px">Цены букетов</span>';
+    h += '<label class="row" style="gap: 10px; align-items: flex-start"><input type="checkbox" style="margin-top: 3px"' +
+      U.attr("checked", !!shop.roundBouquetPrices) + on("change", function (e) { shop.roundBouquetPrices = e.target.checked; ui.render(); }) + '>' +
+      '<span><b>Округлять цены букетов вверх до 5 BYN</b><span class="small muted" style="display: block; margin-top: 4px">' +
+      'Выключено — показываем точную сумму цветов и упаковки (например, 177 BYN). Включено — 177 BYN станет 180 BYN. ' +
+      'На округление итоговой суммы после скидки самовывоза эта галочка не влияет.</span></span></label></div>';
+
     h += '<p class="small muted">Зоны доставки, районы и магазины — в разделе <a href="/admin/delivery" style="font-weight: 700">«Доставка»</a>, там они на карте.</p>';
 
     h += '<div class="card stack" style="gap: 12px"><span class="label" style="font-size: 18px">Цвета букетов</span>';

@@ -10,8 +10,12 @@ $bag = ['enabled' => true, 'sizes' => [
 ]];
 
 test('Σ цветы × количество + упаковка (сумка «rose» из макета = 114 BYN)', fn () => eq(Pricing::rawSizeKop($bag['sizes'][0]), 11400));
-test('на сайте цена вверх до 5 BYN: 114 → 115, 177 → 180, 93 → 95, 120 → 120', function () use ($bag) {
-    eq(Pricing::sizePriceKop($bag['sizes'][0]), 11500);
+test('без округления цена равна точной сумме цветов и упаковки', function () use ($bag) {
+    eq(Pricing::sizePriceKop($bag['sizes'][0]), 11400, 'по умолчанию настройка выключена');
+    eq(Pricing::sizePriceKop($bag['sizes'][0], false), 11400);
+});
+test('округление можно включить: 114 → 115, 177 → 180, 93 → 95, 120 → 120', function () use ($bag) {
+    eq(Pricing::sizePriceKop($bag['sizes'][0], true), 11500);
     eq(array_map([Pricing::class, 'roundUpKop'], [17700, 9300, 12000, 12001, 19700, 0]), [18000, 9500, 12000, 12500, 20000, 0]);
 });
 test('у каждого размера своя упаковка', function () use ($rose, $bag) {

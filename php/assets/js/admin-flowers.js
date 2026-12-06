@@ -65,7 +65,10 @@
     return set.length === 1 ? set[0] : "";
   }
   function sizePriceKop(s) {
-    return U.roundPriceKop(s.items.reduce(function (sum, i) { return sum + Math.round(i.flower.priceKop * i.qty); }, 0) + s.packagingKop);
+    return U.bouquetPriceKop(
+      s.items.reduce(function (sum, i) { return sum + Math.round(i.flower.priceKop * i.qty); }, 0) + s.packagingKop,
+      data.roundBouquetPrices
+    );
   }
   function visibility(b) {
     if (!b.enabled) return { visible: false, reason: "disabled" };

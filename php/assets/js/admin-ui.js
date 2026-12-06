@@ -165,13 +165,13 @@
   }
 
 
-  // Цена на сайте округляется вверх до 5 BYN — как Pricing::roundUpKop
-  function roundPriceKop(kop) {
-    return Math.ceil(kop / 500) * 500;
+  // Цена букета — точная или округлённая вверх до 5 BYN, как Pricing::sizePriceKop
+  function bouquetPriceKop(kop, round) {
+    return round ? Math.ceil(kop / 500) * 500 : kop;
   }
 
   window.AdminUI = {
-    roundPriceKop: roundPriceKop,
+    bouquetPriceKop: bouquetPriceKop,
     esc: esc,
     formatByn: formatByn,
     parseByn: parseByn,

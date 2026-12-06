@@ -40,7 +40,8 @@ final class Pricing
         return null;
     }
 
-    // Цена для покупателя — «красивая»: вверх до 5 или 0 BYN (177 → 180, 93 → 95, 120 → 120). Решение владельца 2026-10-23.
+    // Необязательная «красивая» цена: вверх до 5 BYN (177 → 180, 93 → 95, 120 → 120).
+    // Управляется в админке → «Настройки». По умолчанию выключена (решение владельца 2026-12-06).
     public const ROUND_KOP = 500;
 
     public static function roundUpKop(int $kop): int
@@ -54,9 +55,11 @@ final class Pricing
         return self::flowersKop($size['items']) + (int) $size['packagingKop'];
     }
 
-    public static function sizePriceKop(array $size): int
+    public static function sizePriceKop(array $size, ?bool $round = null): int
     {
-        return self::roundUpKop(self::rawSizeKop($size));
+        $raw = self::rawSizeKop($size);
+        $round ??= (bool) (Settings::get('shop')['roundBouquetPrices'] ?? false);
+        return $round ? self::roundUpKop($raw) : $raw;
     }
 
     // Где можно собрать позицию (решение владельца 2026-11-15): null — в любом филиале; ['uruchye'] — только там;
