@@ -44,6 +44,9 @@ final class Delivery
     public static function deliveryBoundary(array $cfg): array
     {
         if (empty($cfg['limitToDeliveryAreas'])) return [];
+        // После первого редактирования администратор управляет границей прямо на карте.
+        // Для старых настроек без этого поля сохраняем прежнее поведение и строим контур автоматически.
+        if (count($cfg['outsideBoundary'] ?? []) >= 3) return $cfg['outsideBoundary'];
         $points = [];
         foreach ($cfg['areas'] ?? [] as $a) {
             if (!empty($a['noDelivery']) || count($a['points'] ?? []) < 3) continue;
