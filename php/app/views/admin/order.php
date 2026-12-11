@@ -6,8 +6,11 @@ $journey = is_array($o['journey'] ?? null) ? $o['journey'] : [];
 $firstSource = $journey['first'] ?? null;
 $lastSource = $journey['last'] ?? null;
 $events = is_array($journey['events'] ?? null) ? $journey['events'] : [];
-$eventLabel = ['page' => 'Просмотрел', 'add_to_cart' => 'Добавил в корзину', 'cart_view' => 'Открыл корзину',
-    'checkout' => 'Начал оформление', 'delivery_method' => 'Выбрал получение', 'order_submit' => 'Отправил заказ'];
+$eventLabel = ['page' => 'Просмотрел', 'bouquet_click' => 'Кликнул по букету', 'view_bouquet' => 'Открыл букет',
+    'phone_click' => 'Нажал телефон', 'messenger_click' => 'Открыл мессенджер', 'add_to_cart' => 'Добавил в корзину',
+    'cart_view' => 'Открыл корзину', 'checkout' => 'Начал оформление', 'checkout_start' => 'Начал оформление',
+    'delivery_method' => 'Выбрал получение', 'checkout_field' => 'Заполнил этап', 'validation_error' => 'Ошибка формы',
+    'order_submit' => 'Отправил заказ', 'order_error' => 'Ошибка отправки'];
 ?>
 <a href="/admin/orders" class="small">← Все заказы</a>
 <div class="row between">
@@ -90,6 +93,7 @@ $eventLabel = ['page' => 'Просмотрел', 'add_to_cart' => 'Добави�
         <?php if (!empty($firstSource['landing'])): ?><span class="small muted">Первая страница: <?= e($firstSource['landing']) ?></span><?php endif ?>
         <?php if (!empty($firstSource['referrer'])): ?><span class="small muted" style="overflow-wrap: anywhere">Перешёл с: <?= e($firstSource['referrer']) ?></span><?php endif ?>
         <span class="small muted">ClientID Метрики: <?= e(($o['metrikaClientId'] ?? '') ?: 'не получен (cookie не разрешены, счётчик заблокирован или старый заказ)') ?></span>
+        <?php if (!empty($journey['sessionId'])): ?><a class="small" href="/admin/analytics/<?= e($journey['sessionId']) ?>">Открыть полную анонимную сессию →</a><?php endif ?>
       </div>
       <?php if ($events): ?>
         <div class="stack" style="gap: 6px; margin-top: 4px">

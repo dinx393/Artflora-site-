@@ -196,11 +196,14 @@ final class Checkout
                 'at' => is_int($at) && $at > 0 ? $at : 0,
             ];
         };
-        if (!is_array($raw)) return ['first' => null, 'last' => null, 'clientId' => '', 'events' => []];
+        if (!is_array($raw)) return ['first' => null, 'last' => null, 'clientId' => '', 'sessionId' => '', 'events' => []];
         $clientId = $cut($raw['clientId'] ?? '', 64);
         if ($clientId !== '' && !preg_match('/^[\w.-]+$/', $clientId)) $clientId = '';
+        $sessionId = $cut($raw['sessionId'] ?? '', 36);
+        if ($sessionId !== '' && !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $sessionId)) $sessionId = '';
         $events = [];
-        $allowed = ['page', 'add_to_cart', 'cart_view', 'checkout', 'order_submit', 'delivery_method'];
+        $allowed = ['page', 'bouquet_click', 'view_bouquet', 'phone_click', 'messenger_click', 'add_to_cart', 'cart_view',
+            'checkout_start', 'checkout', 'delivery_method', 'checkout_field', 'validation_error', 'order_submit', 'order_error'];
         foreach (array_slice(is_array($raw['events'] ?? null) ? $raw['events'] : [], -60) as $event) {
             if (!is_array($event) || !in_array($event['type'] ?? '', $allowed, true)) continue;
             $at = $event['at'] ?? 0;
@@ -210,13 +213,15 @@ final class Checkout
                 'name' => $cut($event['name'] ?? '', 160),
                 'at' => is_int($at) && $at > 0 ? $at : 0,
             ];
+            $eventId = $cut($event['id'] ?? '', 36);
+            if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $eventId)) $e['id'] = $eventId;
             if (isset($event['bouquetId']) && is_int($event['bouquetId']) && $event['bouquetId'] > 0) $e['bouquetId'] = $event['bouquetId'];
-            foreach (['size', 'method', 'shop'] as $key) {
+            foreach (['size', 'method', 'shop', 'field'] as $key) {
                 if (($value = $cut($event[$key] ?? '', 160)) !== '') $e[$key] = $value;
             }
             $events[] = $e;
         }
-        return ['first' => $point($raw['first'] ?? null), 'last' => $point($raw['last'] ?? null), 'clientId' => $clientId, 'events' => $events];
+        return ['first' => $point($raw['first'] ?? null), 'last' => $point($raw['last'] ?? null), 'clientId' => $clientId, 'sessionId' => $sessionId, 'events' => $events];
     }
 
     // Проверка заявки из браузера (как orderSchema в checkout.ts).
@@ -410,6 +415,16 @@ final class Checkout
             throw $e;
         }
         $number = 10000 + $id;
+        // Аналитика идёт только после фиксации заказа: даже недоступная таблица аналитики
+        // не должна откатить или задержать реальный заказ покупателя.
+        if (($o['attribution']['sessionId'] ?? '') !== '') {
+            try {
+                Journey::record($o['attribution']);
+                Journey::markOrder($o['attribution']['sessionId'], $number);
+            } catch (Throwable $e) {
+                app_log('Не удалось связать путь посетителя с заказом: ' . $e->getMessage());
+            }
+        }
         return ['ok' => true, 'number' => $number, 'token' => Auth::orderToken($number), 'id' => $id, 'new' => true];
     }
 

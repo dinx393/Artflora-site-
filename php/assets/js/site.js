@@ -130,21 +130,53 @@
   };
   window.afGoalsFlush = sendGoals;
 
-  // Атрибуция заказа: первый и последний значимый источник, ClientID Метрики и короткий путь по сайту.
-  // Личные данные и содержимое форм сюда не попадают. История хранится 30 дней и максимум 60 событий.
-  var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_TTL = 30 * 86400000;
+  // Анонимная аналитика: первый/последний источник и короткий путь по сайту.
+  // Личные данные и содержимое форм сюда не попадают. Локальная история хранится 30 дней и максимум 60 событий,
+  // а отдельная случайная сессия вкладки отправляется на наш сервер и удаляется там через 60 дней.
+  var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_SESSION_KEY = "af-journey-session-v1";
+  var ATTR_SESSION_POINT_KEY = "af-journey-entry-v1", ATTR_TTL = 30 * 86400000;
+  var attrMemorySession = "", attrMemoryAttribution = null, attrMemoryPoint = null;
   function attrText(v, max) { return typeof v === "string" ? v.trim().slice(0, max) : ""; }
+  function attrUuid() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    var b = new Uint8Array(16);
+    try { crypto.getRandomValues(b); } catch (e) { for (var i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+  function attrSessionId() {
+    try {
+      var id = sessionStorage.getItem(ATTR_SESSION_KEY);
+      if (!id) { id = attrUuid(); sessionStorage.setItem(ATTR_SESSION_KEY, id); }
+      return id;
+    } catch (e) {
+      if (!attrMemorySession) attrMemorySession = attrUuid();
+      return attrMemorySession;
+    }
+  }
+  function attrSessionPoint(point) {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(ATTR_SESSION_POINT_KEY) || "null");
+      if (saved && saved.label) return saved;
+      if (point) sessionStorage.setItem(ATTR_SESSION_POINT_KEY, JSON.stringify(point));
+    } catch (e) {}
+    if (!attrMemoryPoint && point) attrMemoryPoint = point;
+    return attrMemoryPoint || point || null;
+  }
   function attrRead() {
     try {
       var a = JSON.parse(localStorage.getItem(ATTR_KEY) || "null");
-      if (!a || a.v !== 2 || Date.now() - Number(a.updatedAt || 0) > ATTR_TTL) return null;
+      if (!a || a.v !== 2 || Date.now() - Number(a.updatedAt || 0) > ATTR_TTL) return attrMemoryAttribution;
       a.events = Array.isArray(a.events) ? a.events.slice(-60) : [];
+      attrMemoryAttribution = a;
       return a;
-    } catch (e) { return null; }
+    } catch (e) { return attrMemoryAttribution; }
   }
   function attrWrite(a) {
     a.updatedAt = Date.now();
     a.events = (a.events || []).slice(-60);
+    attrMemoryAttribution = a;
     try { localStorage.setItem(ATTR_KEY, JSON.stringify(a)); } catch (e) {}
   }
   function attrPath() {
@@ -186,20 +218,37 @@
       landing: attrPath(), at: Date.now()
     };
   }
+  function attrSend(a, events) {
+    if (!a) return;
+    var body = JSON.stringify({
+      sessionId: attrSessionId(), first: attrSessionPoint(a.first) || null, last: a.last || null,
+      clientId: a.clientId || "", events: events || []
+    });
+    try {
+      if (navigator.sendBeacon) {
+        if (navigator.sendBeacon("/api/journey", new Blob([body], { type: "application/json" }))) return;
+      }
+    } catch (e) {}
+    try { fetch("/api/journey", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {}); } catch (e) {}
+  }
   function attrEvent(type, data) {
     var a = attrRead();
     if (!a) return;
     data = data || {};
-    var ev = { type: attrText(type, 30), path: attrPath(), at: Date.now() };
-    ["name", "size", "method", "shop"].forEach(function (k) { if (data[k] != null) ev[k] = attrText(String(data[k]), 160); });
+    var ev = { id: attrUuid(), type: attrText(type, 30), path: attrPath(), at: Date.now() };
+    ["name", "size", "method", "shop", "field"].forEach(function (k) { if (data[k] != null) ev[k] = attrText(String(data[k]), k === "field" ? 60 : 160); });
     if (data.bouquetId != null) ev.bouquetId = Math.max(0, parseInt(data.bouquetId, 10) || 0);
     var prev = a.events && a.events[a.events.length - 1];
-    if (prev && prev.type === ev.type && prev.path === ev.path && prev.name === ev.name && Date.now() - prev.at < 30000) return;
+    if (prev && prev.type === ev.type && prev.path === ev.path && prev.name === ev.name
+      && prev.field === ev.field && prev.method === ev.method && prev.bouquetId === ev.bouquetId
+      && Date.now() - prev.at < 30000) return;
     a.events = (a.events || []).concat([ev]).slice(-60);
     attrWrite(a);
+    attrSend(a, [ev]);
   }
   (function () {
     var current = attrCurrent(), a = attrRead();
+    attrSessionPoint(current);
     if (!a) {
       var legacy = null;
       try { legacy = JSON.parse(localStorage.getItem(ATTR_OLD_KEY) || "null"); } catch (e) {}
@@ -214,7 +263,11 @@
     attrEvent("page", { name: attrLabelName() });
   })();
   window.ArtfloraJourney = attrEvent;
-  window.ArtfloraAttribution = function () { return attrRead(); };
+  window.ArtfloraAttribution = function () {
+    var a = attrRead();
+    if (a) a.sessionId = attrSessionId();
+    return a;
+  };
   window.ArtfloraSource = function () {
     var a = attrRead();
     return a && a.last && a.last.label ? a.last.label : "Прямой заход";
@@ -226,7 +279,7 @@
         id = attrText(String(id || ""), 64);
         if (!id || !/^[\w.-]+$/.test(id)) return;
         var a = attrRead();
-        if (a) { a.clientId = id; attrWrite(a); }
+        if (a) { a.clientId = id; attrWrite(a); attrSend(a, []); }
       });
     } catch (e) {}
   };
@@ -290,6 +343,7 @@
       var href = a.getAttribute("href") || "";
       var page = location.pathname;
       if (/^tel:/i.test(href)) {
+        if (window.ArtfloraJourney) window.ArtfloraJourney("phone_click");
         window.ArtfloraGoal({ ym: "phone", params: { page: page }, fb: "Contact", fbParams: { contact_method: "phone" } });
         return;
       }
@@ -297,6 +351,7 @@
         : /^viber:/i.test(href) ? "viber"
         : /(?:wa\.me|whatsapp\.com)/i.test(href) ? "whatsapp" : "";
       if (channel) {
+        if (window.ArtfloraJourney) window.ArtfloraJourney("messenger_click", { name: channel });
         window.ArtfloraGoal({ ym: "messenger", params: { channel: channel, page: page }, fb: "Contact", fbParams: { contact_method: channel } });
         return;
       }
@@ -307,9 +362,11 @@
           var card = a.closest(".pcard");
           var title = card && card.querySelector(".pcard-title");
           var img = a.querySelector("img[alt]");
+          var bouquetName = title ? title.textContent.trim() : (img ? img.alt : a.textContent.trim());
+          if (window.ArtfloraJourney) window.ArtfloraJourney("bouquet_click", { name: bouquetName });
           window.ArtfloraGoal({
             ym: "bouquet_click",
-            params: { bouquet_slug: decodeURIComponent(m[1]), bouquet_name: title ? title.textContent.trim() : (img ? img.alt : a.textContent.trim()), from_page: page }
+            params: { bouquet_slug: decodeURIComponent(m[1]), bouquet_name: bouquetName, from_page: page }
           });
         }
       } catch (err) {}

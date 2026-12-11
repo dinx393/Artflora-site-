@@ -1,0 +1,77 @@
+<?php
+// Собственная анонимная воронка: видны и оформившие заказ, и ушедшие на любом этапе.
+function journey_stage(array $row): string
+{
+    if (!empty($row['orderNumber'])) return 'order';
+    if ((int) $row['orderSubmits'] > 0) return 'submit';
+    if ((int) $row['checkoutStarts'] > 0) return 'checkout';
+    if ((int) $row['cartViews'] > 0) return 'cart';
+    if ((int) $row['cartAdds'] > 0) return 'add';
+    if ((int) $row['bouquetViews'] > 0) return 'bouquet';
+    return 'browse';
+}
+
+function journey_stage_label(string $stage): string
+{
+    return [
+        'order' => 'Заказ оформлен', 'submit' => 'Отправлял заказ', 'checkout' => 'Начал оформление',
+        'cart' => 'Открыл корзину', 'add' => 'Добавил в корзину', 'bouquet' => 'Смотрел букеты', 'browse' => 'Смотрел сайт',
+    ][$stage] ?? 'Смотрел сайт';
+}
+
+Http::get('/admin/analytics', function () {
+    Auth::requireAdmin('orders');
+    $days = in_array((int) ($_GET['days'] ?? 7), [1, 7, 30, 60], true) ? (int) $_GET['days'] : 7;
+    $stage = is_string($_GET['stage'] ?? null) ? $_GET['stage'] : '';
+    $where = ['lastAt >= NOW() - INTERVAL ' . $days . ' DAY'];
+    $params = [];
+    $stageSql = [
+        'order' => 'orderNumber IS NOT NULL',
+        'submit' => 'orderNumber IS NULL AND orderSubmits > 0',
+        'checkout' => 'orderNumber IS NULL AND orderSubmits = 0 AND checkoutStarts > 0',
+        'cart' => 'orderNumber IS NULL AND checkoutStarts = 0 AND cartViews > 0',
+        'add' => 'orderNumber IS NULL AND cartViews = 0 AND cartAdds > 0',
+        'bouquet' => 'orderNumber IS NULL AND cartAdds = 0 AND bouquetViews > 0',
+        'browse' => 'orderNumber IS NULL AND bouquetViews = 0',
+    ];
+    if (isset($stageSql[$stage])) $where[] = $stageSql[$stage];
+    $sqlWhere = implode(' AND ', $where);
+    $summary = Db::one('SELECT COUNT(*) AS sessions, SUM(bouquetViews > 0) AS bouquet, SUM(cartAdds > 0) AS added, '
+        . 'SUM(cartViews > 0) AS cart, SUM(checkoutStarts > 0) AS checkout, SUM(orderSubmits > 0) AS submitted, '
+        . 'SUM(orderNumber IS NOT NULL) AS ordered, SUM(validationErrors > 0) AS errors '
+        . 'FROM visitor_journeys WHERE lastAt >= NOW() - INTERVAL ' . $days . ' DAY');
+    $rows = Db::all("SELECT v.*, o.id AS orderId FROM visitor_journeys v LEFT JOIN orders o ON o.number = v.orderNumber "
+        . "WHERE $sqlWhere ORDER BY v.lastAt DESC LIMIT 200", $params);
+    $sessionIds = array_column($rows, 'sessionId');
+    $bouquets = [];
+    if ($sessionIds) {
+        $events = Db::all('SELECT sessionId, name FROM visitor_journey_events WHERE sessionId ' . Db::in($sessionIds)
+            . " AND type IN ('view_bouquet','add_to_cart') AND name <> '' ORDER BY occurredAt", $sessionIds);
+        foreach ($events as $event) {
+            $list = $bouquets[$event['sessionId']] ?? [];
+            if (!in_array($event['name'], $list, true)) $list[] = $event['name'];
+            $bouquets[$event['sessionId']] = array_slice($list, -4);
+        }
+    }
+    foreach ($rows as &$row) {
+        $row['stage'] = journey_stage($row);
+        $row['bouquets'] = $bouquets[$row['sessionId']] ?? [];
+    }
+    unset($row);
+    return admin_page('analytics', [
+        'title' => 'Поведение покупателей', 'days' => $days, 'stage' => $stage,
+        'summary' => $summary ?: [], 'rows' => $rows,
+    ]);
+});
+
+Http::get('/admin/analytics/{sessionId}', function (string $sessionId) {
+    Auth::requireAdmin('orders');
+    if (!preg_match('/^[0-9a-f-]{36}$/i', $sessionId)) Http::abort(404);
+    $journey = Db::one('SELECT v.*, o.id AS orderId FROM visitor_journeys v LEFT JOIN orders o ON o.number = v.orderNumber '
+        . 'WHERE v.sessionId = ?', [$sessionId]) ?? Http::abort(404);
+    $events = Db::all('SELECT * FROM visitor_journey_events WHERE sessionId = ? ORDER BY occurredAt, id', [$sessionId]);
+    return admin_page('analytics-session', [
+        'title' => 'Путь посетителя', 'journey' => $journey, 'events' => $events,
+        'stage' => journey_stage($journey),
+    ]);
+});

@@ -21,12 +21,13 @@ test('заявка: пробелы убраны, телефон только ц�
 });
 test('заказ сохраняет безопасную атрибуцию и путь без данных форм', function () use ($order) {
     $raw = [
+        'sessionId' => '123e4567-e89b-42d3-a456-426614174000',
         'first' => ['label' => 'instagram / skidka_nov2026', 'kind' => 'utm', 'source' => 'instagram', 'medium' => 'paid_social',
             'campaign' => 'skidka_nov2026', 'content' => 'story', 'landing' => '/catalog/', 'referrer' => 'https://instagram.com/', 'at' => 1796030000000],
         'last' => ['label' => 'Поиск Яндекс', 'kind' => 'referrer', 'landing' => '/bouquet/rozy/', 'at' => 1796030100000],
         'clientId' => '123456789.987654321',
         'events' => [
-            ['type' => 'page', 'path' => '/bouquet/rozy/', 'name' => '25 роз', 'at' => 1796030100000, 'phone' => '+375291112233'],
+            ['id' => '123e4567-e89b-42d3-a456-426614174001', 'type' => 'page', 'path' => '/bouquet/rozy/', 'name' => '25 роз', 'at' => 1796030100000, 'phone' => '+375291112233'],
             ['type' => 'add_to_cart', 'path' => '/bouquet/rozy/', 'name' => '25 роз', 'bouquetId' => 4, 'size' => 'M', 'at' => 1796030200000],
             ['type' => 'unknown', 'path' => '/secret', 'name' => 'не сохранять', 'at' => 1],
         ],
@@ -34,6 +35,8 @@ test('заказ сохраняет безопасную атрибуцию и �
     $a = Checkout::parseAttribution($raw);
     eq($a['first']['campaign'], 'skidka_nov2026');
     eq($a['clientId'], '123456789.987654321');
+    eq($a['sessionId'], '123e4567-e89b-42d3-a456-426614174000');
+    eq($a['events'][0]['id'], '123e4567-e89b-42d3-a456-426614174001');
     eq(count($a['events']), 2);
     eq(isset($a['events'][0]['phone']), false, 'произвольные поля не сохраняются');
     $v = Checkout::validate(['attribution' => $raw] + $order);

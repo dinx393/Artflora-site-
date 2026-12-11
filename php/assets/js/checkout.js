@@ -151,6 +151,37 @@
     };
   }
 
+  // Собственная воронка работает для всех посетителей, даже если сторонние cookie отклонены.
+  // В событиях только названия этапов и товаров — значения полей формы не отправляются.
+  var journeyMemory = {};
+  function journeyOnce(key, type, data) {
+    var storageKey = "af-journey-once-" + key;
+    try {
+      if (sessionStorage.getItem(storageKey)) return;
+      sessionStorage.setItem(storageKey, "1");
+    } catch (e) {
+      if (journeyMemory[key]) return;
+      journeyMemory[key] = true;
+    }
+    if (window.ArtfloraJourney) window.ArtfloraJourney(type, data || {});
+  }
+  function checkoutStart() {
+    var method = st.method === "PICKUP" ? "pickup" : "delivery";
+    journeyOnce("checkout-start", "checkout_start", { method: method, shop: st.method === "PICKUP" ? st.shop : "" });
+    journeyOnce("delivery-method-" + method, "delivery_method", { method: method, shop: st.method === "PICKUP" ? st.shop : "" });
+    var p = analyticsParams("checkout");
+    window.ArtfloraGoalOnce("checkout", {
+      ym: "checkout",
+      params: p,
+      fb: "InitiateCheckout",
+      fbParams: { value: p.order_value, currency: "BYN", num_items: p.bouquet_count }
+    });
+  }
+  function checkoutField(field) {
+    checkoutStart();
+    journeyOnce("checkout-field-" + field, "checkout_field", { field: field });
+  }
+
   // ---- Пересчёт на сервере при каждом изменении корзины, способа или района ----
   var ctrl = null;
   function refresh() {
@@ -194,6 +225,7 @@
           st.removedNote = t.priced.removed;
         }
         // Просмотр корзины — отдельное событие. Оно больше не считается началом оформления.
+        journeyOnce("cart-view", "cart_view", {});
         window.ArtfloraGoalOnce("cart-view", { ym: "cart_view", params: analyticsParams("cart_view") });
         render();
       })
@@ -468,6 +500,7 @@
     var unknown = st.method === "DELIVERY" && st.unknown;
     st.error = null;
     st.sending = true;
+    checkoutStart();
     if (window.ArtfloraJourney) window.ArtfloraJourney("order_submit", {
       method: st.method === "PICKUP" ? "pickup" : "delivery",
       shop: st.method === "PICKUP" ? st.shop : ""
@@ -512,6 +545,7 @@
           return;
         }
         st.error = { text: r.error || "Не получилось оформить заказ", field: r.field };
+        if (window.ArtfloraJourney) window.ArtfloraJourney("validation_error", { field: r.field || "server" });
         window.ArtfloraGoal({
           ym: "order_error",
           params: Object.assign(analyticsParams("order_error"), { error_field: r.field || "server" })
@@ -522,6 +556,7 @@
       })
       .catch(function () {
         st.error = { text: "Нет связи с сайтом. Проверьте интернет и попробуйте ещё раз" };
+        if (window.ArtfloraJourney) window.ArtfloraJourney("order_error", { field: "network" });
         window.ArtfloraGoal({
           ym: "order_error",
           params: Object.assign(analyticsParams("order_error"), { error_field: "network" })
@@ -534,33 +569,42 @@
   }
 
   // ---- События ----
+  root.addEventListener("focusin", function (e) {
+    if (e.target && e.target.matches("input, textarea, select")) checkoutStart();
+  });
   $$("[data-co-method]").forEach(function (b) {
     b.addEventListener("click", function () {
       st.method = b.getAttribute("data-co-method");
+      checkoutStart();
       refresh();
       render();
       window.ArtfloraGoal({ ym: "delivery_method", params: analyticsParams("delivery_method") });
     });
   });
-  $("[data-co-unknown]").addEventListener("change", function (e) { st.unknown = e.target.checked; refresh(); render(); });
+  $("[data-co-unknown]").addEventListener("change", function (e) {
+    st.unknown = e.target.checked;
+    checkoutField("address_unknown");
+    refresh(); render();
+  });
   document.addEventListener("zmap:place", function (e) {
     st.place = e.detail;
+    checkoutField("delivery_place");
     if (st.error && st.error.field === "address") st.error = null;
     refresh();
     render();
   });
   $$("[data-co-shop]").forEach(function (b) {
-    b.addEventListener("click", function () { st.shop = b.getAttribute("data-co-shop"); render(); });
+    b.addEventListener("click", function () { st.shop = b.getAttribute("data-co-shop"); checkoutField("pickup_shop"); render(); });
   });
   $$("[data-co-day]").forEach(function (b) {
-    b.addEventListener("click", function () { st.dayMode = b.getAttribute("data-co-day"); render(); });
+    b.addEventListener("click", function () { st.dayMode = b.getAttribute("data-co-day"); checkoutField("delivery_day"); render(); });
   });
-  inputs.date.addEventListener("change", function () { if (inputs.date.value) st.otherDate = inputs.date.value; render(); });
+  inputs.date.addEventListener("change", function () { if (inputs.date.value) { st.otherDate = inputs.date.value; checkoutField("delivery_date"); } render(); });
   $$("[data-co-slot]").forEach(function (b) {
-    b.addEventListener("click", function () { st.slot = b.getAttribute("data-co-slot"); if (st.error && st.error.field === "slot") st.error = null; render(); });
+    b.addEventListener("click", function () { st.slot = b.getAttribute("data-co-slot"); checkoutField("delivery_slot"); if (st.error && st.error.field === "slot") st.error = null; render(); });
   });
   $$("[data-co-payment]").forEach(function (b) {
-    b.addEventListener("click", function () { st.payment = b.getAttribute("data-co-payment"); render(); });
+    b.addEventListener("click", function () { st.payment = b.getAttribute("data-co-payment"); checkoutField("payment"); render(); });
   });
   inputs.card.addEventListener("input", function () {
     var text = inputs.card.value;
@@ -568,25 +612,25 @@
   });
   ["address", "customerName", "customerPhone", "recipientPhone"].forEach(function (k) {
     inputs[k].addEventListener("input", render);
+    inputs[k].addEventListener("blur", function () {
+      var value = inputs[k].value.trim();
+      if (value && (k.indexOf("Phone") === -1 || digits(value).length >= 9)) checkoutField(k);
+    });
   });
   companyText.addEventListener("input", function () {
     if (st.error && st.error.field === "company") st.error = null;
     render();
   });
+  companyText.addEventListener("blur", function () { if (!companyProblem()) checkoutField("company"); });
   inputs.consent.addEventListener("change", function () {
     if (st.error && st.error.field === "consent") st.error = null;
+    if (inputs.consent.checked) checkoutField("consent");
     render();
   });
   $$("[data-co-submit]").forEach(function (b) { b.addEventListener("click", submit); });
   $("[data-co-next]").addEventListener("click", function () {
     st.step = 2;
-    var p = analyticsParams("checkout");
-    window.ArtfloraGoalOnce("checkout", {
-      ym: "checkout",
-      params: p,
-      fb: "InitiateCheckout",
-      fbParams: { value: p.order_value, currency: "BYN", num_items: p.bouquet_count }
-    });
+    checkoutStart();
     render();
     window.scrollTo({ top: 0 });
   });

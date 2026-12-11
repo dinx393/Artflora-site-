@@ -31,6 +31,8 @@ final class Maintenance
         $n = self::purgeOrders();
         $say("Удалено заказов старше " . self::ORDER_YEARS . " лет: $n");
         if ($n) app_log("Уборка: удалено заказов старше " . self::ORDER_YEARS . " лет: $n");
+        $journeys = Journey::purge();
+        $say("Удалено анонимных путей старше " . Journey::DAYS . " дней: $journeys");
         $say('Удалено старых журналов: ' . self::pruneLogs($now));
         try {
             $b = Backup::run();

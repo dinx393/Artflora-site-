@@ -85,6 +85,9 @@
     var price = box.querySelector("[data-price]");
     var pickup = box.querySelector("[data-pickup]");
 
+    if (window.ArtfloraJourney) window.ArtfloraJourney("view_bouquet", {
+      bouquetId: Number(box.dataset.bouquet), name: box.dataset.name || "", size: size
+    });
     window.ArtfloraGoalOnce("view-bouquet-" + box.dataset.bouquet, {
       ym: "view_bouquet",
       params: { bouquet_id: box.dataset.bouquet, bouquet_name: box.dataset.name || "" },
