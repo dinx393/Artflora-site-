@@ -215,6 +215,15 @@
     return attrText(path, 300);
   }
   function attrLabelName() {
+    // Корзина сначала приходит с сервера в пустом виде, а затем восстанавливается из
+    // localStorage. Поэтому текст первого h1 здесь ещё не описывает реальное состояние
+    // корзины и раньше создавал ложные события «В корзине пока пусто».
+    if ((location.pathname || "").replace(/\/$/, "") === "/cart") {
+      var cart = read();
+      if (cart.lines.length) return "Корзина с товарами";
+      if (cart.addons.length) return "Корзина: дополнения без букета";
+      return "Пустая корзина";
+    }
     var h = document.querySelector("main h1, h1");
     return h ? attrText(h.textContent, 160) : attrText(document.title, 160);
   }

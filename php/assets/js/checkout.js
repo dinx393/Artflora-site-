@@ -155,7 +155,12 @@
   // В событиях только названия этапов и товаров — значения полей формы не отправляются.
   var journeyMemory = {};
   function journeyOnce(key, type, data) {
-    var storageKey = "af-journey-once-" + key;
+    // sessionStorage живёт, пока открыта вкладка, а аналитическая сессия заканчивается
+    // после бездействия. Привязываем защиту от дублей к текущей сессии, иначе возврат
+    // покупателя через несколько часов не попадал в новую воронку.
+    var attribution = window.ArtfloraAttribution ? window.ArtfloraAttribution() : null;
+    var sessionId = attribution && attribution.sessionId ? attribution.sessionId : "tab";
+    var storageKey = "af-journey-once-" + sessionId + "-" + key;
     try {
       if (sessionStorage.getItem(storageKey)) return;
       sessionStorage.setItem(storageKey, "1");
@@ -225,7 +230,12 @@
           st.removedNote = t.priced.removed;
         }
         // Просмотр корзины — отдельное событие. Оно больше не считается началом оформления.
-        journeyOnce("cart-view", "cart_view", {});
+        var bouquetCount = t.priced.lines.reduce(function (sum, line) { return sum + line.qty; }, 0);
+        var bouquetNames = t.priced.lines.map(function (line) { return line.name; }).filter(Boolean);
+        journeyOnce("cart-view", "cart_view", {
+          name: "Букетов в корзине: " + bouquetCount
+            + (bouquetNames.length ? " — " + bouquetNames.join(", ") : "")
+        });
         window.ArtfloraGoalOnce("cart-view", { ym: "cart_view", params: analyticsParams("cart_view") });
         render();
       })
