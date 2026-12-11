@@ -134,8 +134,9 @@
   // Личные данные и содержимое форм сюда не попадают. Локальная история хранится 30 дней и максимум 60 событий,
   // а отдельная случайная сессия вкладки отправляется на наш сервер и удаляется там через 60 дней.
   var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_SESSION_KEY = "af-journey-session-v1";
+  var ATTR_VISITOR_KEY = "af-journey-visitor-v1";
   var ATTR_SESSION_POINT_KEY = "af-journey-entry-v1", ATTR_TTL = 30 * 86400000;
-  var attrMemorySession = "", attrMemoryAttribution = null, attrMemoryPoint = null;
+  var attrMemorySession = "", attrMemoryVisitor = "", attrMemoryAttribution = null, attrMemoryPoint = null;
   function attrText(v, max) { return typeof v === "string" ? v.trim().slice(0, max) : ""; }
   function attrUuid() {
     try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
@@ -153,6 +154,16 @@
     } catch (e) {
       if (!attrMemorySession) attrMemorySession = attrUuid();
       return attrMemorySession;
+    }
+  }
+  function attrVisitorId() {
+    try {
+      var id = localStorage.getItem(ATTR_VISITOR_KEY) || "";
+      if (!/^[0-9a-f-]{36}$/i.test(id)) { id = attrUuid(); localStorage.setItem(ATTR_VISITOR_KEY, id); }
+      return id;
+    } catch (e) {
+      if (!attrMemoryVisitor) attrMemoryVisitor = attrUuid();
+      return attrMemoryVisitor;
     }
   }
   function attrSessionPoint(point) {
@@ -180,8 +191,20 @@
     try { localStorage.setItem(ATTR_KEY, JSON.stringify(a)); } catch (e) {}
   }
   function attrPath() {
-    // Не сохраняем query string: в нём могут быть служебные токены. UTM лежат отдельно.
-    return attrText(location.pathname || "/", 300);
+    // Произвольный query string не сохраняем: в нём могут быть токены и поисковый текст.
+    // Для каталога оставляем только безопасные значения выбранных фильтров, иначе разные
+    // коллекции ошибочно склеиваются в одну строку /catalog в отчёте.
+    var path = location.pathname || "/";
+    if (path === "/catalog" || path === "/catalog/") {
+      var source = new URLSearchParams(location.search), safe = new URLSearchParams();
+      ["occasion", "price", "flower", "color", "format", "section", "collection"].forEach(function (key) {
+        var value = attrText(source.get(key) || "", 100);
+        if (value) safe.set(key, value);
+      });
+      var query = safe.toString();
+      if (query) path = "/catalog?" + query;
+    }
+    return attrText(path, 300);
   }
   function attrLabelName() {
     var h = document.querySelector("main h1, h1");
@@ -221,7 +244,7 @@
   function attrSend(a, events) {
     if (!a) return;
     var body = JSON.stringify({
-      sessionId: attrSessionId(), first: attrSessionPoint(a.first) || null, last: a.last || null,
+      sessionId: attrSessionId(), visitorId: attrVisitorId(), first: attrSessionPoint(a.first) || null, last: a.last || null,
       clientId: a.clientId || "", events: events || []
     });
     try {

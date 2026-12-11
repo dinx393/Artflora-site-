@@ -4,6 +4,7 @@ group('анонимные пути посетителей');
 test('сессия принимает только безопасные события без содержимого форм', function () {
     $raw = [
         'sessionId' => '123e4567-e89b-42d3-a456-426614174000',
+        'visitorId' => '223e4567-e89b-42d3-a456-426614174000',
         'first' => ['label' => 'Instagram', 'source' => 'instagram', 'campaign' => 'winter', 'landing' => '/catalog/'],
         'last' => ['label' => 'Instagram / winter', 'source' => 'instagram', 'campaign' => 'winter'],
         'clientId' => '123456.7890',
@@ -17,6 +18,7 @@ test('сессия принимает только безопасные собы
     ];
     $data = Journey::parse($raw);
     eq($data['sessionId'], $raw['sessionId']);
+    eq($data['visitorId'], $raw['visitorId']);
     eq($data['first']['campaign'], 'winter');
     eq(count($data['events']), 2);
     eq($data['events'][1]['type'], 'checkout_start');

@@ -65,6 +65,7 @@ final class Journey
         }
         return [
             'sessionId' => $sessionId,
+            'visitorId' => self::uuid($raw['visitorId'] ?? null),
             'first' => self::point($raw['first'] ?? null),
             'last' => self::point($raw['last'] ?? null),
             'clientId' => $clientId,
@@ -80,11 +81,12 @@ final class Journey
         $last = $data['last'] ?? $first;
         Db::tx(function () use ($data, $first, $last): void {
             Db::exec(
-                'INSERT INTO visitor_journeys (sessionId, firstSource, lastSource, firstPath, utmSource, utmCampaign, utmContent, metrikaClientId, startedAt, lastAt) '
-                . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW()) ON DUPLICATE KEY UPDATE '
+                'INSERT INTO visitor_journeys (sessionId, visitorId, firstSource, lastSource, firstPath, utmSource, utmCampaign, utmContent, metrikaClientId, startedAt, lastAt) '
+                . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW()) ON DUPLICATE KEY UPDATE '
+                . 'visitorId = IF(VALUES(visitorId) = \'\', visitorId, VALUES(visitorId)), '
                 . 'lastSource = VALUES(lastSource), utmSource = VALUES(utmSource), utmCampaign = VALUES(utmCampaign), '
                 . 'utmContent = VALUES(utmContent), metrikaClientId = IF(VALUES(metrikaClientId) = \'\', metrikaClientId, VALUES(metrikaClientId)), lastAt = NOW()',
-                [$data['sessionId'], $first['label'] ?? 'Прямой заход', $last['label'] ?? 'Прямой заход', $first['landing'] ?? '',
+                [$data['sessionId'], $data['visitorId'], $first['label'] ?? 'Прямой заход', $last['label'] ?? 'Прямой заход', $first['landing'] ?? '',
                     $last['source'] ?? '', $last['campaign'] ?? '', $last['content'] ?? '', $data['clientId']]
             );
             $existing = (int) Db::value('SELECT eventCount FROM visitor_journeys WHERE sessionId = ?', [$data['sessionId']]);

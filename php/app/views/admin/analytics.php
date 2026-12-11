@@ -24,7 +24,7 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
 </div>
 
 <div class="funnel-grid">
-  <a class="card funnel-card <?= $stage === '' ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>"><span class="label">Все сессии</span><b><?= $n('sessions') ?></b><small>100%</small></a>
+  <a class="card funnel-card <?= $stage === '' ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>"><span class="label">Все сессии</span><b><?= $n('sessions') ?></b><small><?= $n('visitors') ?> посетителей</small></a>
   <?php foreach ($stageCounts as $key => $value): ?>
     <a class="card funnel-card <?= $stage === $key ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>&stage=<?= e($key) ?>">
       <span class="label"><?= e(journey_stage_label($key)) ?></span><b><?= $value ?></b><small><?= e($pct($value)) ?></small>
@@ -50,11 +50,11 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
     <div><h2>Реклама по UTM-меткам</h2><p class="muted small">Отдельная строка для каждой кампании и варианта объявления.</p></div>
     <?php if (!$utmRows): ?><p class="muted">За выбранный период переходов с UTM-метками пока нет.</p><?php else: ?>
       <div class="table-wrap"><table class="table compact-table">
-        <thead><tr><th>Кампания</th><th>Вариант</th><th>Заходы</th><th>Букеты</th><th>Корзина</th><th>Оформление</th><th>Заказы</th></tr></thead>
+        <thead><tr><th>Кампания</th><th>Вариант</th><th>Заходы</th><th>Посетители</th><th>Букеты</th><th>Корзина</th><th>Оформление</th><th>Заказы</th></tr></thead>
         <tbody><?php foreach ($utmRows as $utm): ?>
           <tr>
             <td><b><?= e($utm['utmCampaign'] ?: 'без campaign') ?></b><br><span class="muted small"><?= e($utm['utmSource'] ?: 'источник не указан') ?></span></td>
-            <td><?= e($utm['utmContent'] ?: '—') ?></td><td><?= (int) $utm['sessions'] ?></td><td><?= (int) $utm['bouquet'] ?></td><td><?= (int) $utm['added'] ?></td><td><?= (int) $utm['checkout'] ?></td><td><b><?= (int) $utm['ordered'] ?></b></td>
+            <td><?= e($utm['utmContent'] ?: '—') ?></td><td><?= (int) $utm['sessions'] ?></td><td><?= (int) $utm['visitors'] ?></td><td><?= (int) $utm['bouquet'] ?></td><td><?= (int) $utm['added'] ?></td><td><?= (int) $utm['checkout'] ?></td><td><b><?= (int) $utm['ordered'] ?></b></td>
           </tr>
         <?php endforeach ?></tbody>
       </table></div>
@@ -65,9 +65,9 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
     <div><h2>Топ просматриваемых страниц</h2><p class="muted small">Какие разделы и страницы сайта действительно открывают посетители.</p></div>
     <?php if (!$popularPages): ?><p class="muted">За выбранный период просмотров пока нет.</p><?php else: ?>
       <div class="table-wrap"><table class="table compact-table pages-table">
-        <thead><tr><th>Страница</th><th>Адрес</th><th>Просмотры</th><th>Люди</th></tr></thead>
+        <thead><tr><th>Страница</th><th>Адрес</th><th>Просмотры</th><th>Сессии</th><th>Посетители</th></tr></thead>
         <tbody><?php foreach ($popularPages as $page): ?>
-          <tr><td><b><?= e($page['name'] ?: 'Без названия') ?></b></td><td><a href="<?= e($page['path']) ?>" target="_blank" rel="noreferrer"><?= e($page['path']) ?></a></td><td><?= (int) $page['views'] ?></td><td><?= (int) $page['visitors'] ?></td></tr>
+          <tr><td><b><?= e($page['name'] ?: 'Без названия') ?></b></td><td><a href="<?= e($page['path']) ?>" target="_blank" rel="noreferrer"><?= e($page['path']) ?></a></td><td><?= (int) $page['views'] ?></td><td><?= (int) $page['sessions'] ?></td><td><?= (int) $page['visitors'] ?></td></tr>
         <?php endforeach ?></tbody>
       </table></div>
     <?php endif ?>
@@ -84,10 +84,10 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
       <p class="muted">Новые данные появятся после посещений сайта.</p>
     <?php else: ?>
       <div class="table-wrap"><table class="table compact-table">
-        <thead><tr><th>Букет</th><th>Просмотры</th><th>Люди</th><th>В корзину</th><th>Интерес → корзина</th></tr></thead>
+        <thead><tr><th>Букет</th><th>Просмотры</th><th>Сессии</th><th>Посетители</th><th>В корзину</th><th>Интерес → корзина</th></tr></thead>
         <tbody><?php foreach ($popularBouquets as $bouquet):
           $views = (int) $bouquet['views']; $adds = (int) $bouquet['adds']; ?>
-          <tr><td><b><?= e($bouquet['name']) ?></b></td><td><?= $views ?></td><td><?= (int) $bouquet['visitors'] ?></td><td><?= $adds ?></td><td><?= $views ? e(rtrim(rtrim(number_format($adds * 100 / $views, 1, ',', ''), '0'), ',') . '%') : '—' ?></td></tr>
+          <tr><td><b><?= e($bouquet['name']) ?></b></td><td><?= $views ?></td><td><?= (int) $bouquet['sessions'] ?></td><td><?= (int) $bouquet['visitors'] ?></td><td><?= $adds ?></td><td><?= $views ? e(rtrim(rtrim(number_format($adds * 100 / $views, 1, ',', ''), '0'), ',') . '%') : '—' ?></td></tr>
         <?php endforeach ?></tbody>
       </table></div>
     <?php endif ?>

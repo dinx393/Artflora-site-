@@ -46,21 +46,25 @@ Http::get('/admin/analytics', function () {
     ];
     if (isset($stageSql[$stage])) $where[] = $stageSql[$stage];
     $sqlWhere = implode(' AND ', $where);
-    $summary = Db::one('SELECT COUNT(*) AS sessions, SUM(bouquetViews > 0) AS bouquet, SUM(cartAdds > 0) AS added, '
+    $summary = Db::one('SELECT COUNT(*) AS sessions, COUNT(DISTINCT COALESCE(NULLIF(visitorId, \'\'), sessionId)) AS visitors, SUM(bouquetViews > 0) AS bouquet, SUM(cartAdds > 0) AS added, '
         . 'SUM(cartViews > 0) AS cart, SUM(checkoutStarts > 0) AS checkout, SUM(orderSubmits > 0) AS submitted, '
         . 'SUM(orderNumber IS NOT NULL) AS ordered, SUM(validationErrors > 0) AS errors '
         . 'FROM visitor_journeys WHERE lastAt >= NOW() - INTERVAL ' . $days . ' DAY');
 
-    $popularBouquets = Db::all("SELECT bouquetId, name, "
-        . "SUM(type = 'view_bouquet') AS views, "
-        . "COUNT(DISTINCT IF(type = 'view_bouquet', sessionId, NULL)) AS visitors, "
-        . "SUM(type = 'add_to_cart') AS adds "
-        . "FROM visitor_journey_events WHERE occurredAt >= NOW() - INTERVAL $days DAY "
-        . "AND type IN ('view_bouquet', 'add_to_cart') AND name <> '' "
-        . "GROUP BY bouquetId, name HAVING views > 0 ORDER BY views DESC, visitors DESC, name LIMIT 15");
-    $popularPages = Db::all("SELECT path, MAX(name) AS name, COUNT(*) AS views, COUNT(DISTINCT sessionId) AS visitors "
-        . "FROM visitor_journey_events WHERE occurredAt >= NOW() - INTERVAL $days DAY "
-        . "AND type = 'page' AND path <> '' GROUP BY path ORDER BY views DESC, visitors DESC, path LIMIT 20");
+    $popularBouquets = Db::all("SELECT e.bouquetId, e.name, "
+        . "SUM(e.type = 'view_bouquet') AS views, "
+        . "COUNT(DISTINCT IF(e.type = 'view_bouquet', e.sessionId, NULL)) AS sessions, "
+        . "COUNT(DISTINCT IF(e.type = 'view_bouquet', COALESCE(NULLIF(j.visitorId, ''), e.sessionId), NULL)) AS visitors, "
+        . "SUM(e.type = 'add_to_cart') AS adds "
+        . "FROM visitor_journey_events e JOIN visitor_journeys j ON j.sessionId = e.sessionId "
+        . "WHERE e.occurredAt >= NOW() - INTERVAL $days DAY "
+        . "AND e.type IN ('view_bouquet', 'add_to_cart') AND e.name <> '' "
+        . "GROUP BY e.bouquetId, e.name HAVING views > 0 ORDER BY views DESC, visitors DESC, e.name LIMIT 15");
+    $popularPages = Db::all("SELECT e.path, e.name, COUNT(*) AS views, COUNT(DISTINCT e.sessionId) AS sessions, "
+        . "COUNT(DISTINCT COALESCE(NULLIF(j.visitorId, ''), e.sessionId)) AS visitors "
+        . "FROM visitor_journey_events e JOIN visitor_journeys j ON j.sessionId = e.sessionId "
+        . "WHERE e.occurredAt >= NOW() - INTERVAL $days DAY "
+        . "AND e.type = 'page' AND e.path <> '' GROUP BY e.path, e.name ORDER BY views DESC, visitors DESC, e.path, e.name LIMIT 20");
 
     // Отменённые заказы не должны улучшать или ухудшать коммерческую статистику.
     $orderSummary = Db::one("SELECT COUNT(*) AS orders, COALESCE(AVG(totalKop), 0) AS avgCheckKop, "
@@ -98,6 +102,7 @@ Http::get('/admin/analytics', function () {
     }
 
     $utmRows = Db::all("SELECT utmSource, utmCampaign, utmContent, COUNT(*) AS sessions, "
+        . "COUNT(DISTINCT COALESCE(NULLIF(visitorId, ''), sessionId)) AS visitors, "
         . "SUM(bouquetViews > 0) AS bouquet, SUM(cartAdds > 0) AS added, SUM(checkoutStarts > 0) AS checkout, "
         . "SUM(orderNumber IS NOT NULL) AS ordered FROM visitor_journeys "
         . "WHERE lastAt >= NOW() - INTERVAL $days DAY AND (utmSource <> '' OR utmCampaign <> '') "
