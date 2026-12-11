@@ -19,6 +19,16 @@ function journey_stage_label(string $stage): string
     ][$stage] ?? 'Смотрел сайт';
 }
 
+// В заказе район хранится перед двоеточием в строке адреса. Полный адрес в аналитику
+// не передаём и не показываем: для сводки достаточно обезличенного названия района.
+function analytics_district_label(string $address): string
+{
+    $colon = mb_strpos($address, ':');
+    if ($colon === false) return '';
+    $label = trim(mb_substr($address, 0, $colon));
+    return mb_strlen($label) <= 100 ? $label : '';
+}
+
 Http::get('/admin/analytics', function () {
     Auth::requireAdmin('orders');
     $days = in_array((int) ($_GET['days'] ?? 7), [1, 7, 30, 60], true) ? (int) $_GET['days'] : 7;
@@ -40,6 +50,58 @@ Http::get('/admin/analytics', function () {
         . 'SUM(cartViews > 0) AS cart, SUM(checkoutStarts > 0) AS checkout, SUM(orderSubmits > 0) AS submitted, '
         . 'SUM(orderNumber IS NOT NULL) AS ordered, SUM(validationErrors > 0) AS errors '
         . 'FROM visitor_journeys WHERE lastAt >= NOW() - INTERVAL ' . $days . ' DAY');
+
+    $popularBouquets = Db::all("SELECT bouquetId, name, "
+        . "SUM(type = 'view_bouquet') AS views, "
+        . "COUNT(DISTINCT IF(type = 'view_bouquet', sessionId, NULL)) AS visitors, "
+        . "SUM(type = 'add_to_cart') AS adds "
+        . "FROM visitor_journey_events WHERE occurredAt >= NOW() - INTERVAL $days DAY "
+        . "AND type IN ('view_bouquet', 'add_to_cart') AND name <> '' "
+        . "GROUP BY bouquetId, name HAVING views > 0 ORDER BY views DESC, visitors DESC, name LIMIT 15");
+    $popularPages = Db::all("SELECT path, MAX(name) AS name, COUNT(*) AS views, COUNT(DISTINCT sessionId) AS visitors "
+        . "FROM visitor_journey_events WHERE occurredAt >= NOW() - INTERVAL $days DAY "
+        . "AND type = 'page' AND path <> '' GROUP BY path ORDER BY views DESC, visitors DESC, path LIMIT 20");
+
+    // Отменённые заказы не должны улучшать или ухудшать коммерческую статистику.
+    $orderSummary = Db::one("SELECT COUNT(*) AS orders, COALESCE(AVG(totalKop), 0) AS avgCheckKop, "
+        . "COALESCE(SUM(totalKop), 0) AS revenueKop, "
+        . "SUM(deliveryMethod = 'DELIVERY') AS deliveries, SUM(deliveryMethod = 'PICKUP') AS pickups, "
+        . "COALESCE(AVG(IF(deliveryMethod = 'DELIVERY', deliveryKop, NULL)), 0) AS avgDeliveryKop, "
+        . "SUM(deliveryMethod = 'DELIVERY' AND deliveryKop = 0) AS freeDeliveries "
+        . "FROM orders WHERE status <> 'CANCELLED' AND createdAt >= NOW() - INTERVAL $days DAY") ?: [];
+    $deliveryAddresses = Db::all("SELECT address FROM orders WHERE status <> 'CANCELLED' "
+        . "AND deliveryMethod = 'DELIVERY' AND address <> '' AND createdAt >= NOW() - INTERVAL $days DAY");
+    $districtCounts = [];
+    foreach ($deliveryAddresses as $order) {
+        $label = analytics_district_label((string) $order['address']);
+        if ($label !== '') $districtCounts[$label] = ($districtCounts[$label] ?? 0) + 1;
+    }
+    arsort($districtCounts);
+    $popularDistricts = array_slice($districtCounts, 0, 10, true);
+
+    $hourly = array_fill(0, 24, ['sessions' => 0, 'actions' => 0, 'orders' => 0]);
+    foreach (Db::all("SELECT HOUR(startedAt) AS hour, COUNT(*) AS amount FROM visitor_journeys "
+        . "WHERE startedAt >= NOW() - INTERVAL $days DAY GROUP BY HOUR(startedAt)") as $point) {
+        $hourly[(int) $point['hour']]['sessions'] = (int) $point['amount'];
+    }
+    foreach (Db::all("SELECT HOUR(occurredAt) AS hour, COUNT(*) AS amount FROM visitor_journey_events "
+        . "WHERE occurredAt >= NOW() - INTERVAL $days DAY GROUP BY HOUR(occurredAt)") as $point) {
+        $hourly[(int) $point['hour']]['actions'] = (int) $point['amount'];
+    }
+    foreach (Db::all("SELECT HOUR(createdAt) AS hour, COUNT(*) AS amount FROM orders WHERE status <> 'CANCELLED' "
+        . "AND createdAt >= NOW() - INTERVAL $days DAY GROUP BY HOUR(createdAt)") as $point) {
+        $hourly[(int) $point['hour']]['orders'] = (int) $point['amount'];
+    }
+    $peakHour = 0;
+    foreach ($hourly as $hour => $point) {
+        if ($point['sessions'] > $hourly[$peakHour]['sessions']) $peakHour = $hour;
+    }
+
+    $utmRows = Db::all("SELECT utmSource, utmCampaign, utmContent, COUNT(*) AS sessions, "
+        . "SUM(bouquetViews > 0) AS bouquet, SUM(cartAdds > 0) AS added, SUM(checkoutStarts > 0) AS checkout, "
+        . "SUM(orderNumber IS NOT NULL) AS ordered FROM visitor_journeys "
+        . "WHERE lastAt >= NOW() - INTERVAL $days DAY AND (utmSource <> '' OR utmCampaign <> '') "
+        . "GROUP BY utmSource, utmCampaign, utmContent ORDER BY sessions DESC, ordered DESC LIMIT 50");
     $rows = Db::all("SELECT v.*, o.id AS orderId FROM visitor_journeys v LEFT JOIN orders o ON o.number = v.orderNumber "
         . "WHERE $sqlWhere ORDER BY v.lastAt DESC LIMIT 200", $params);
     $sessionIds = array_column($rows, 'sessionId');
@@ -60,7 +122,10 @@ Http::get('/admin/analytics', function () {
     unset($row);
     return admin_page('analytics', [
         'title' => 'Поведение покупателей', 'days' => $days, 'stage' => $stage,
-        'summary' => $summary ?: [], 'rows' => $rows,
+        'summary' => $summary ?: [], 'rows' => $rows, 'popularBouquets' => $popularBouquets,
+        'popularPages' => $popularPages,
+        'orderSummary' => $orderSummary, 'popularDistricts' => $popularDistricts,
+        'hourly' => $hourly, 'peakHour' => $peakHour, 'utmRows' => $utmRows,
     ]);
 });
 

@@ -413,7 +413,8 @@
     inputs.address.setAttribute("aria-invalid", String(!!(st.error && st.error.field === "address" && d)));
 
     // Когда
-    setText("[data-co-when]", st.method === "DELIVERY" ? "Когда привезти" : "Когда заберёте");
+    setText("[data-co-time-title]", st.method === "DELIVERY" ? "Выберите время доставки" : "Выберите время самовывоза");
+    setText("[data-co-when]", st.method === "DELIVERY" ? "Дата доставки" : "Дата самовывоза");
     setOn("[data-co-day]", "data-co-day", st.dayMode);
     $('[data-co-day="today"]').disabled = todaySlots.length === 0;
     inputs.date.hidden = st.dayMode !== "other";
@@ -428,6 +429,7 @@
     if (!slotErr.hidden) slotErr.textContent = st.error.text;
 
     // Получатель и оплата
+    setText("[data-co-customer-title]", st.method === "DELIVERY" ? "заказчика и получателя" : "заказчика");
     var recipientOk = !unknown || digits(inputs.recipientPhone.value).length >= 9;
     setText("[data-co-recipient-label]", unknown ? "Телефон получателя — по нему уточним адрес" : "Телефон получателя");
     inputs.recipientPhone.placeholder = unknown ? "+375 …" : "";

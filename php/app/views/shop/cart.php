@@ -74,7 +74,7 @@ $config = [
 
       <?php /* Шаг 2. Доставка и время */ ?>
       <section class="step-2 stack" style="gap: 16px">
-        <h2 class="h2 desktop-only">Как <span class="script">получить</span></h2>
+        <h2 class="h2 checkout-step-title">Как <span class="script">получить?</span></h2>
         <div class="seg" style="align-self: flex-start">
           <button type="button" class="on" data-co-method="DELIVERY">Доставка</button>
           <button type="button" data-co-method="PICKUP">Самовывоз −<?= e($pickupPct) ?>%</button>
@@ -96,7 +96,7 @@ $config = [
         <div class="stack" style="gap: 18px" data-co-show="address">
           <?php /* Куда везти: цветная кнопка зоны или место на карте (решение владельца 2026-10-23 — без длинного списка районов) */ ?>
           <div class="stack" style="gap: 10px">
-            <div class="label">Куда везём?</div>
+            <h3 class="checkout-stage-title">Выберите зону доставки</h3>
             <span class="small muted">
               Найдите своё место на карте и нажмите на него, или нажмите кнопку зоны нужного цвета.
               Не нашли? Отметьте «Не знаю адрес» выше или напишите нам.
@@ -111,6 +111,7 @@ $config = [
             <span class="small muted">Привезём <span data-co-zone-shop>из ближайшего магазина</span>, <?= e(Text::fromHours($leadHours)) ?></span>
             <span class="small" style="color: var(--olive); font-weight: 700" data-co-zone-free hidden></span>
           </div>
+          <h3 class="checkout-stage-title">Укажите точный адрес</h3>
           <label class="field">
             <span>Улица и дом</span>
             <input class="input" data-co-address placeholder="Например, пр. Независимости, 180" autocomplete="street-address">
@@ -145,7 +146,8 @@ $config = [
         </div>
 
         <div class="stack">
-          <div class="label" data-co-when>Когда привезти</div>
+          <h3 class="checkout-stage-title" data-co-time-title>Выберите время доставки</h3>
+          <div class="label" data-co-when>Дата доставки</div>
           <div class="row" style="gap: 8px">
             <button type="button" class="chip on" data-co-day="today">Сегодня</button>
             <button type="button" class="chip" data-co-day="tomorrow">Завтра</button>
@@ -175,7 +177,7 @@ $config = [
 
       <?php /* Шаг 3. Получатель и оплата */ ?>
       <section class="step-3 stack" style="gap: 16px">
-        <h2 class="h2 desktop-only">Получатель <span class="script">и оплата</span></h2>
+        <h2 class="h2 checkout-step-title">Укажите данные <span class="script" data-co-customer-title>заказчика и получателя</span></h2>
         <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
           <label class="field">
             <span>Ваше имя</span>
@@ -202,7 +204,7 @@ $config = [
           <span>Комментарий для флориста</span>
           <textarea class="input" rows="2" placeholder="Например: подъезд со двора, домофон 25" data-co-comment></textarea>
         </label>
-        <div class="label">Оплата</div>
+        <h3 class="checkout-stage-title">Как оплатить?</h3>
         <div class="row" style="gap: 8px; align-items: stretch">
           <?php foreach ($payments as $i => $p): ?>
             <button type="button" class="opt<?= $i === 0 ? ' on' : '' ?>" style="flex: 1 1 180px" data-co-payment="<?= e($p['code']) ?>"<?= isset($p['show']) ? ' data-co-show="' . e($p['show']) . '" hidden' : '' ?>>

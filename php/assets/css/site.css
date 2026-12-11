@@ -437,6 +437,8 @@ a.map-link:hover { color: inherit; text-decoration-thickness: 2px; }
 .steps .on { color: var(--cherry); }
 .checkout { display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; padding-top: 24px; padding-bottom: 48px; }
 .checkout-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.checkout-step-title { margin-bottom: 2px; }
+.checkout-stage-title { font-family: var(--sans); font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--cherry); margin-top: 8px; }
 .summary { position: sticky; top: 140px; display: flex; flex-direction: column; gap: 12px; border-radius: var(--radius); padding: 24px; }
 .sum-row { display: flex; justify-content: space-between; gap: 12px; }
 .sum-total { font-size: 32px; }
@@ -585,6 +587,8 @@ tr.dragging { opacity: .45; }
   .forms { display: flex; overflow-x: auto; } /* на телефоне — лентой с прокруткой */
   .forms a { flex: 0 0 110px; }
   .checkout { grid-template-columns: 1fr; }
+  .checkout-step-title { font-size: 32px; }
+  .checkout-stage-title { font-size: 18px; }
   .summary { position: static; }
   /* Корзина на телефоне — два шага: 1) букеты, адрес и цена доставки, 2) получатель и оплата */
   .checkout[data-step="1"] .step-3,
