@@ -132,11 +132,13 @@
 
   // Анонимная аналитика: первый/последний источник и короткий путь по сайту.
   // Личные данные и содержимое форм сюда не попадают. Локальная история хранится 30 дней и максимум 60 событий,
-  // а отдельная случайная сессия вкладки отправляется на наш сервер и удаляется там через 60 дней.
-  var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_SESSION_KEY = "af-journey-session-v1";
+  // Сессия общая для вкладок и заканчивается после 30 минут бездействия — так её смысл
+  // близок к визиту в Метрике. На сервере история удаляется через 60 дней.
+  var ATTR_KEY = "af-attribution-v2", ATTR_OLD_KEY = "af-source", ATTR_SESSION_KEY = "af-journey-session-v2";
   var ATTR_VISITOR_KEY = "af-journey-visitor-v1";
-  var ATTR_SESSION_POINT_KEY = "af-journey-entry-v1", ATTR_TTL = 30 * 86400000;
+  var ATTR_SESSION_POINT_KEY = "af-journey-entry-v2", ATTR_TTL = 30 * 86400000, ATTR_SESSION_TTL = 30 * 60000;
   var attrMemorySession = "", attrMemoryVisitor = "", attrMemoryAttribution = null, attrMemoryPoint = null;
+  var attrStorageWorks = false, attrEngagedSent = false;
   function attrText(v, max) { return typeof v === "string" ? v.trim().slice(0, max) : ""; }
   function attrUuid() {
     try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
@@ -148,9 +150,13 @@
   }
   function attrSessionId() {
     try {
-      var id = sessionStorage.getItem(ATTR_SESSION_KEY);
-      if (!id) { id = attrUuid(); sessionStorage.setItem(ATTR_SESSION_KEY, id); }
-      return id;
+      var now = Date.now(), saved = JSON.parse(localStorage.getItem(ATTR_SESSION_KEY) || "null");
+      if (!saved || !/^[0-9a-f-]{36}$/i.test(saved.id || "") || now - Number(saved.lastAt || 0) > ATTR_SESSION_TTL) {
+        saved = { id: attrUuid(), lastAt: now };
+      } else saved.lastAt = now;
+      localStorage.setItem(ATTR_SESSION_KEY, JSON.stringify(saved));
+      attrStorageWorks = true;
+      return saved.id;
     } catch (e) {
       if (!attrMemorySession) attrMemorySession = attrUuid();
       return attrMemorySession;
@@ -160,6 +166,7 @@
     try {
       var id = localStorage.getItem(ATTR_VISITOR_KEY) || "";
       if (!/^[0-9a-f-]{36}$/i.test(id)) { id = attrUuid(); localStorage.setItem(ATTR_VISITOR_KEY, id); }
+      attrStorageWorks = true;
       return id;
     } catch (e) {
       if (!attrMemoryVisitor) attrMemoryVisitor = attrUuid();
@@ -168,9 +175,10 @@
   }
   function attrSessionPoint(point) {
     try {
-      var saved = JSON.parse(sessionStorage.getItem(ATTR_SESSION_POINT_KEY) || "null");
-      if (saved && saved.label) return saved;
-      if (point) sessionStorage.setItem(ATTR_SESSION_POINT_KEY, JSON.stringify(point));
+      var sessionId = attrSessionId();
+      var saved = JSON.parse(localStorage.getItem(ATTR_SESSION_POINT_KEY) || "null");
+      if (saved && saved.sessionId === sessionId && saved.point && saved.point.label) return saved.point;
+      if (point) localStorage.setItem(ATTR_SESSION_POINT_KEY, JSON.stringify({ sessionId: sessionId, point: point }));
     } catch (e) {}
     if (!attrMemoryPoint && point) attrMemoryPoint = point;
     return attrMemoryPoint || point || null;
@@ -245,7 +253,7 @@
     if (!a) return;
     var body = JSON.stringify({
       sessionId: attrSessionId(), visitorId: attrVisitorId(), first: attrSessionPoint(a.first) || null, last: a.last || null,
-      clientId: a.clientId || "", events: events || []
+      clientId: a.clientId || "", storageOk: attrStorageWorks, webdriver: navigator.webdriver === true, events: events || []
     });
     try {
       if (navigator.sendBeacon) {
@@ -284,6 +292,22 @@
     if (current.kind !== "direct" || !a.last) a.last = current;
     attrWrite(a);
     attrEvent("page", { name: attrLabelName() });
+
+    // Простое открытие страницы ещё не доказывает, что перед нами покупатель: это может быть
+    // робот или предпросмотр ссылки. Подтверждаем живое посещение первым действием человека
+    // либо десятью секундами чтения видимой страницы. Значения кликов и клавиш не сохраняем.
+    function engaged() {
+      if (attrEngagedSent || document.visibilityState === "hidden") return;
+      attrEngagedSent = true;
+      attrEvent("engaged");
+      ["pointerdown", "touchstart", "keydown", "scroll"].forEach(function (name) {
+        window.removeEventListener(name, engaged, true);
+      });
+    }
+    ["pointerdown", "touchstart", "keydown", "scroll"].forEach(function (name) {
+      window.addEventListener(name, engaged, { capture: true, passive: true, once: true });
+    });
+    setTimeout(engaged, 10000);
   })();
   window.ArtfloraJourney = attrEvent;
   window.ArtfloraAttribution = function () {

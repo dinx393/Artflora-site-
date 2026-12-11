@@ -4,7 +4,7 @@ $labels = [
   'phone_click' => 'Нажал телефон', 'messenger_click' => 'Открыл мессенджер', 'add_to_cart' => 'Добавил в корзину',
   'cart_view' => 'Открыл корзину', 'checkout_start' => 'Начал оформление', 'delivery_method' => 'Выбрал получение',
   'checkout_field' => 'Заполнил этап', 'validation_error' => 'Ошибка формы', 'order_submit' => 'Отправил заказ',
-  'order_error' => 'Ошибка отправки', 'order_success' => 'Заказ оформлен',
+  'order_error' => 'Ошибка отправки', 'order_success' => 'Заказ оформлен', 'engaged' => 'Подтверждён живой визит',
 ];
 $fields = [
   'address_unknown' => 'адрес уточнить у получателя', 'delivery_place' => 'место доставки', 'pickup_shop' => 'магазин самовывоза',

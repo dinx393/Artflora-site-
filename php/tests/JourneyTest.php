@@ -8,6 +8,8 @@ test('сессия принимает только безопасные собы
         'first' => ['label' => 'Instagram', 'source' => 'instagram', 'campaign' => 'winter', 'landing' => '/catalog/'],
         'last' => ['label' => 'Instagram / winter', 'source' => 'instagram', 'campaign' => 'winter'],
         'clientId' => '123456.7890',
+        'storageOk' => true,
+        'webdriver' => false,
         'events' => [
             ['id' => '123e4567-e89b-42d3-a456-426614174001', 'type' => 'view_bouquet', 'path' => '/bouquet/radost',
                 'name' => 'Радость моя', 'bouquetId' => 12, 'phone' => '+375291112233'],
@@ -20,6 +22,8 @@ test('сессия принимает только безопасные собы
     eq($data['sessionId'], $raw['sessionId']);
     eq($data['visitorId'], $raw['visitorId']);
     eq($data['first']['campaign'], 'winter');
+    eq($data['storageOk'], true);
+    eq($data['webdriver'], false);
     eq(count($data['events']), 2);
     eq($data['events'][1]['type'], 'checkout_start');
     eq($data['events'][1]['field'], 'customerPhone');

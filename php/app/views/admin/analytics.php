@@ -1,7 +1,7 @@
 <?php
 $n = fn (string $key) => (int) ($summary[$key] ?? 0);
-$sessions = max(1, $n('sessions'));
-$pct = fn (int $value) => rtrim(rtrim(number_format($value * 100 / $sessions, 1, ',', ''), '0'), ',') . '%';
+$visitors = max(1, $n('visitors'));
+$pct = fn (int $value) => rtrim(rtrim(number_format($value * 100 / $visitors, 1, ',', ''), '0'), ',') . '%';
 $stageCounts = [
     'bouquet' => $n('bouquet'), 'add' => $n('added'), 'cart' => $n('cart'),
     'checkout' => $n('checkout'), 'submit' => $n('submitted'), 'order' => $n('ordered'),
@@ -24,13 +24,26 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
 </div>
 
 <div class="funnel-grid">
-  <a class="card funnel-card <?= $stage === '' ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>"><span class="label">Все сессии</span><b><?= $n('sessions') ?></b><small><?= $n('visitors') ?> посетителей</small></a>
-  <?php foreach ($stageCounts as $key => $value): ?>
+  <a class="card funnel-card <?= $stage === '' ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>"><span class="label">Реальные посетители</span><b><?= $n('visitors') ?></b><small><?= $n('sessions') ?> подтверждённых сессий</small></a>
+  <?php $previous = $n('visitors'); foreach ($stageCounts as $key => $value):
+    $stepPct = $previous ? rtrim(rtrim(number_format($value * 100 / $previous, 1, ',', ''), '0'), ',') . '%' : '—'; ?>
     <a class="card funnel-card <?= $stage === $key ? 'on' : '' ?>" href="/admin/analytics?days=<?= $days ?>&stage=<?= e($key) ?>">
-      <span class="label"><?= e(journey_stage_label($key)) ?></span><b><?= $value ?></b><small><?= e($pct($value)) ?></small>
+      <span class="label"><?= e(journey_stage_label($key)) ?></span><b><?= $value ?></b><small><?= e($pct($value)) ?> от всех · <?= e($stepPct) ?> с прошлого шага</small>
     </a>
-  <?php endforeach ?>
+  <?php $previous = $value; endforeach ?>
 </div>
+
+<section class="card traffic-quality">
+  <div><h2>Качество данных</h2><p class="muted small">В воронку входят анонимные браузеры, которые взаимодействовали с сайтом или читали видимую страницу не менее 10 секунд. Роботы, предпросмотры ссылок и наши служебные посещения отделены.</p></div>
+  <div class="quality-grid">
+    <div><span>Все технические сессии</span><b><?= $n('rawSessions') ?></b></div>
+    <div><span>Подтверждённые сессии</span><b><?= $n('sessions') ?></b></div>
+    <div><span>Роботы и предпросмотры</span><b><?= $n('robotSessions') ?></b></div>
+    <div><span>Наши служебные заходы</span><b><?= $n('internalSessions') ?></b></div>
+    <div><span>Без взаимодействия</span><b><?= $n('unengagedSessions') ?></b></div>
+    <div><span>Не удалось связать браузер</span><b><?= $n('unidentifiedSessions') ?></b></div>
+  </div>
+</section>
 
 <div class="analytics-report-grid">
   <section class="card activity-card">
@@ -154,8 +167,9 @@ $maxHourly = max(1, ...array_map(fn ($point) => (int) $point['sessions'], $hourl
 <style>
 .funnel-grid{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:10px;margin:18px 0}.funnel-card{text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px;padding:14px}.funnel-card b{font:700 30px/1 var(--serif);color:var(--cherry)}.funnel-card small{color:var(--muted)}.funnel-card.on{outline:2px solid var(--cherry)}.journey-table td{vertical-align:top}.stage-order{background:#eef1e4;color:var(--olive)}.stage-submit,.stage-checkout{background:#fff0c9;color:#7a5000}.stage-cart,.stage-add{background:var(--blush)}
 .analytics-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 26px}.analytics-wide{grid-column:span 2;grid-row:span 2}.analytics-summary-grid .card{padding:18px}.analytics-summary-grid h3{margin-top:0}.compact-table th,.compact-table td{padding:9px 8px}.compact-table td:not(:first-child),.compact-table th:not(:first-child){text-align:right;white-space:nowrap}.kpi-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}.kpi-list div{display:flex;flex-direction:column;gap:3px}.kpi-list span{color:var(--muted);font-size:13px}.kpi-list b{font-size:20px;color:var(--cherry)}.method-bar{height:10px;border-radius:10px;background:var(--blush);overflow:hidden;margin:14px 0}.method-bar span{display:block;height:100%;background:var(--cherry)}.method-row,.district-list li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--border)}.district-list{margin:6px 0;padding-left:22px}.district-list li span{padding-left:4px}
+.traffic-quality{padding:18px;margin:0 0 18px}.traffic-quality h2{margin:0}.quality-grid{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:12px;margin-top:14px}.quality-grid div{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:12px;background:var(--blush)}.quality-grid span{font-size:12px;color:var(--muted)}.quality-grid b{font-size:20px;color:var(--cherry)}
 .analytics-report-grid{display:grid;grid-template-columns:1fr;gap:14px;margin:18px 0 26px}.analytics-report-grid .card{padding:18px}.activity-card h2,.utm-card h2{margin:0}.hour-chart{height:190px;display:grid;grid-template-columns:repeat(24,minmax(12px,1fr));gap:5px;align-items:end;margin-top:18px;border-bottom:1px solid var(--border)}.hour-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.hour-bars{height:160px;width:100%;display:flex;align-items:end;justify-content:center;position:relative}.hour-bars i{display:block;width:min(18px,80%);min-height:2px;border-radius:5px 5px 0 0;background:var(--cherry);opacity:.82}.hour-bars b{position:absolute;top:2px;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--olive);color:#fff;font:700 10px/18px sans-serif;text-align:center}.hour-column>span{font-size:11px;color:var(--muted);height:20px;padding-top:5px}.chart-legend{display:flex;gap:20px;margin-top:10px;font-size:12px;color:var(--muted)}.chart-legend i,.chart-legend b{display:inline-block;width:12px;height:8px;border-radius:3px;background:var(--cherry)}.chart-legend b{background:var(--olive)}
 .pages-card h2{margin:0}.pages-table td:nth-child(2){text-align:left!important;max-width:420px;overflow-wrap:anywhere}.pages-table td:first-child{min-width:220px}
-@media(max-width:1100px){.analytics-summary-grid{grid-template-columns:1fr 1fr}.analytics-wide{grid-column:span 2}}
-@media(max-width:900px){.funnel-grid{grid-template-columns:repeat(2,minmax(130px,1fr))}.analytics-summary-grid{grid-template-columns:1fr}.analytics-wide{grid-column:auto}.kpi-list{grid-template-columns:1fr 1fr}.hour-chart{gap:2px}.hour-bars i{width:70%}}
+@media(max-width:1100px){.analytics-summary-grid{grid-template-columns:1fr 1fr}.analytics-wide{grid-column:span 2}.quality-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.funnel-grid{grid-template-columns:repeat(2,minmax(130px,1fr))}.analytics-summary-grid{grid-template-columns:1fr}.analytics-wide{grid-column:auto}.kpi-list{grid-template-columns:1fr 1fr}.quality-grid{grid-template-columns:repeat(2,1fr)}.hour-chart{gap:2px}.hour-bars i{width:70%}}
 </style>
