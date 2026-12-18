@@ -11,8 +11,9 @@ final class Auth
     private const DEVICE_COOKIE = 'artflora_device';
     // Разделы админки. Старший администратор (owner) может всё, обычный (staff) — только STAFF
     // (решение владельца 2026-10-26: заказы и весь каталог).
-    public const ROLES = ['owner' => 'Старший администратор', 'staff' => 'Администратор'];
-    public const STAFF = ['orders', 'catalog'];
+    public const ROLES = ['owner' => 'Старший администратор', 'staff' => 'Администратор', 'shop' => 'Магазин'];
+    public const STAFF = ['orders', 'catalog', 'planner'];
+    public const SHOP = ['planner'];
     private static ?bool $admin = null;
     private static ?array $user = null;
 
@@ -133,12 +134,12 @@ final class Auth
         $s = Db::one('SELECT userId, passwordMark, expiresAt FROM admin_sessions WHERE id = ?', [hash('sha256', $v)]);
         if ($s === null || (int) $s['expiresAt'] <= time() * 1000) return null;
         if ($s['userId'] === null) {
-            $user = ['id' => null, 'name' => 'Основной пароль', 'login' => '', 'role' => 'owner'];
+            $user = ['id' => null, 'name' => 'Основной пароль', 'login' => '', 'role' => 'owner', 'shop' => ''];
             $mark = self::passwordMark();
         } else {
             $u = Db::one('SELECT * FROM admin_users WHERE id = ? AND active = 1', [$s['userId']]);
             if (!$u) return null;
-            $user = ['id' => (int) $u['id'], 'name' => $u['name'], 'login' => $u['login'], 'role' => $u['role']];
+            $user = ['id' => (int) $u['id'], 'name' => $u['name'], 'login' => $u['login'], 'role' => $u['role'], 'shop' => (string) ($u['shop'] ?? '')];
             $mark = self::passwordMark($u);
         }
         if (!hash_equals($mark, $s['passwordMark'])) return null;
@@ -150,13 +151,16 @@ final class Auth
     public static function can(string $perm): bool
     {
         $u = self::user();
-        return $u !== null && ($u['role'] === 'owner' || in_array($perm, self::STAFF, true));
+        if ($u === null) return false;
+        if ($u['role'] === 'owner') return true;
+        return in_array($perm, $u['role'] === 'shop' ? self::SHOP : self::STAFF, true);
     }
 
     // Первая доступная страница админки
     public static function home(): string
     {
-        return self::can('catalog') ? '/admin/bouquets' : '/admin/orders';
+        if ((self::user()['role'] ?? '') === 'shop') return '/admin/planner?view=all';
+        return self::can('catalog') ? '/admin/bouquets' : '/admin/planner?view=today';
     }
 
     // Номер устройства из cookie, если подпись верна (сами придумать номер нельзя)

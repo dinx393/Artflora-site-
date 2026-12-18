@@ -1,8 +1,9 @@
-<?php // Сотрудники: свои логины, старший администратор может всё, администратор — заказы и каталог ?>
+<?php // Сотрудники: администраторы и отдельные аккаунты магазинов ?>
 <div class="stack" style="gap: 4px">
   <h1>Сотрудники</h1>
   <span class="muted">
-    У каждого свой логин и пароль. <b>Администратор</b> работает с заказами и каталогом (букеты, цветы, коллекции).
+    У каждого свой логин и пароль. <b>Администратор</b> работает с заказами, планировщиком и каталогом.
+    <b>Магазин</b> видит в планировщике только заказы своего филиала и меняет их рабочие статусы.
     <b>Старший администратор</b> может всё: ещё доставка, настройки и этот раздел.
     Основной пароль из config.php тоже даёт вход старшего администратора (логин не нужен).
   </span>
@@ -18,6 +19,10 @@
     <input class="input" name="password" type="text" placeholder="Пароль от 10 символов" required minlength="10" autocomplete="new-password" style="max-width: 200px">
     <select class="input" name="role" style="max-width: 220px">
       <?php foreach (Auth::ROLES as $k => $label): ?><option value="<?= $k ?>" <?= $k === 'staff' ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
+    </select>
+    <select class="input" name="shop" style="max-width: 220px" aria-label="Филиал магазина">
+      <option value="">Филиал (для магазина)</option>
+      <?php foreach ($shops as $s): ?><option value="<?= e($s['code']) ?>"><?= e($s['name']) ?></option><?php endforeach ?>
     </select>
   </div>
   <button class="btn" style="align-self: flex-start">+ Добавить</button>
@@ -37,6 +42,10 @@
         <input class="input" name="name" value="<?= e($u['name']) ?>" required maxlength="80" style="max-width: 200px" aria-label="Имя">
         <select class="input" name="role" style="max-width: 220px" aria-label="Роль">
           <?php foreach (Auth::ROLES as $k => $label): ?><option value="<?= $k ?>" <?= $k === $u['role'] ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
+        </select>
+        <select class="input" name="shop" style="max-width: 220px" aria-label="Филиал магазина">
+          <option value="">Филиал (для магазина)</option>
+          <?php foreach ($shops as $s): ?><option value="<?= e($s['code']) ?>" <?= ($u['shop'] ?? '') === $s['code'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach ?>
         </select>
         <input class="input" name="password" type="text" placeholder="Новый пароль (если меняем)" minlength="10" autocomplete="new-password" style="max-width: 220px" aria-label="Новый пароль">
       </div>

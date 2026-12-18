@@ -42,13 +42,25 @@ function admin_check_stamp(mixed $stamp, string $what, int $id = 0): void
 
 const ADMIN_STATUS_LABEL = [
     'NEW' => 'Новый',
-    'CONFIRMED' => 'Собираем',
-    'PHOTO_SENT' => 'Фото отправлено',
-    'ON_THE_WAY' => 'В пути / ждёт',
-    'DONE' => 'Выполнен',
+    'CONFIRMED' => 'Передан филиалу',
+    'ASSEMBLED' => 'Собран',
+    'PHOTO_SENT' => 'Согласован',
+    'ON_THE_WAY' => 'В пути',
+    'DONE' => 'Доставлен',
     'CANCELLED' => 'Отменён',
 ];
 const ADMIN_PAY_LABEL = ['CARD' => 'Картой Visa, MasterCard, МИР (WebPay, по ссылке)', 'ERIP' => 'ЕРИП', 'VIBER_LINK' => 'Ссылкой в Viber', 'INVOICE' => 'Безнал (счёт организации)', 'SHOP' => 'В магазине при получении (карта/наличные)'];
+
+function admin_shop_dative(string $shop): string
+{
+    return ['uruchye' => 'Уручью', 'malinovka' => 'Малиновке'][$shop] ?? $shop;
+}
+
+function admin_order_status_label(string $status, string $shop = ''): string
+{
+    if ($status === 'CONFIRMED' && Planner::validShop($shop)) return 'Передан ' . admin_shop_dative($shop);
+    return ADMIN_STATUS_LABEL[$status] ?? $status;
+}
 
 function admin_page(string $template, array $data): string
 {
@@ -741,7 +753,7 @@ Http::get('/admin/orders', function () {
     $status = isset($_GET['status']) && is_string($_GET['status']) ? $_GET['status'] : null;
     $active = !$status || $status === 'active';
     if ($active) {
-        [$where, $params] = ["status IN ('NEW', 'CONFIRMED', 'PHOTO_SENT', 'ON_THE_WAY')", []];
+        [$where, $params] = ["status IN ('NEW', 'CONFIRMED', 'ASSEMBLED', 'PHOTO_SENT', 'ON_THE_WAY')", []];
     } elseif ($status === 'all') {
         [$where, $params] = ['1', []];
     } else {
@@ -783,17 +795,67 @@ Http::post('/admin/orders/update', function () {
     Auth::requireAdmin('orders');
     Auth::checkCsrf();
     $id = (int) Http::str('id');
-    $status = Http::str('status');
-    if (array_key_exists($status, ADMIN_STATUS_LABEL)) Db::exec('UPDATE orders SET status = ? WHERE id = ?', [$status, $id]);
+    $statusValue = Http::str('status', 80);
+    $assignShop = '';
+    if (preg_match('/^CONFIRMED:([a-z0-9_-]+)$/', $statusValue, $m) && Planner::validShop($m[1])) {
+        $status = 'CONFIRMED';
+        $assignShop = $m[1];
+    } else {
+        $status = $statusValue;
+    }
+    if (array_key_exists($status, ADMIN_STATUS_LABEL)) {
+        $o = Db::one('SELECT status, shop, plannerShopAssigned FROM orders WHERE id = ?', [$id]);
+        if ($o) {
+            $targetShop = $assignShop !== '' ? $assignShop : (string) $o['shop'];
+            $activatePlanner = $status === 'CONFIRMED' && Planner::validShop($targetShop);
+            Db::exec('UPDATE orders SET status = ?, shop = IF(? <> \'\', ?, shop), plannerShopAssigned = IF(?, 1, plannerShopAssigned) WHERE id = ?', [$status, $assignShop, $assignShop, $activatePlanner ? 1 : 0, $id]);
+            if ($activatePlanner && ((int) $o['plannerShopAssigned'] !== 1 || $o['status'] !== 'CONFIRMED' || $o['shop'] !== $targetShop)) {
+                $wasVisible = (int) $o['plannerShopAssigned'] === 1 && $o['status'] !== 'NEW';
+                Db::exec('UPDATE orders SET shopAcceptedAt = NULL, shopAcceptedByUserId = NULL WHERE id = ?', [$id]);
+                if ($wasVisible && $o['shop'] !== $targetShop) {
+                    Db::exec('UPDATE orders SET plannerChangedAt = NOW(), plannerChangedByUserId = ? WHERE id = ?', [Auth::user()['id'] ?? null, $id]);
+                }
+                Planner::history('SITE', $id, $wasVisible ? 'changed' : 'added', $wasVisible ? 'Заказ передан другому филиалу' : 'Заказ передан филиалу и добавлен в планировщик', [
+                    'Филиал' => ['before' => (int) $o['plannerShopAssigned'] === 1 ? $o['shop'] : '', 'after' => $targetShop],
+                    'Статус' => ['before' => $o['status'], 'after' => 'CONFIRMED'],
+                ]);
+            }
+        }
+    }
     if (isset($_POST['paid'])) Db::exec('UPDATE orders SET paid = ? WHERE id = ?', [(int) ($_POST['paid'] === '1'), $id]);
     // «Выполнен» = заказ и оплачен (решение владельца 2026-11-15)
     if ($status === 'DONE') Db::exec('UPDATE orders SET paid = 1 WHERE id = ?', [$id]);
     // Статус из списка заказов (выпадающий список на месте значка): без перехода в заказ
     if (Http::str('ajax') === '1') {
-        $o = Db::one('SELECT status, paid FROM orders WHERE id = ?', [$id]);
-        Http::json(['ok' => array_key_exists($status, ADMIN_STATUS_LABEL), 'status' => $o['status'] ?? null, 'paid' => (bool) ($o['paid'] ?? false)]);
+        $o = Db::one('SELECT status, shop, paid FROM orders WHERE id = ?', [$id]);
+        $selection = ($o['status'] ?? '') === 'CONFIRMED' && Planner::validShop((string) ($o['shop'] ?? '')) ? 'CONFIRMED:' . $o['shop'] : ($o['status'] ?? null);
+        Http::json(['ok' => array_key_exists($status, ADMIN_STATUS_LABEL), 'status' => $o['status'] ?? null, 'selection' => $selection, 'paid' => (bool) ($o['paid'] ?? false)]);
     }
     Http::redirect("/admin/orders/$id");
+});
+
+Http::post('/admin/orders/assign-shop', function () {
+    Auth::requireAdmin('orders');
+    Auth::checkCsrf();
+    $id = (int) Http::str('id');
+    $shop = Http::str('shop', 40);
+    if (!Planner::validShop($shop)) Http::abort(400);
+    $o = Db::one('SELECT id, status, shop, plannerShopAssigned FROM orders WHERE id = ?', [$id]) ?? Http::abort(404);
+    $status = in_array($o['status'], ['NEW', 'CONFIRMED'], true) ? 'CONFIRMED' : $o['status'];
+    $alreadyVisible = (int) $o['plannerShopAssigned'] === 1 && $o['status'] !== 'NEW';
+    Db::exec('UPDATE orders SET shop = ?, plannerShopAssigned = 1, status = ? WHERE id = ?', [$shop, $status, $id]);
+    if ($o['shop'] !== $shop || !$alreadyVisible) Db::exec('UPDATE orders SET shopAcceptedAt = NULL, shopAcceptedByUserId = NULL WHERE id = ?', [$id]);
+    if ($o['shop'] !== $shop || !$alreadyVisible || $o['status'] !== $status) {
+        Planner::history('SITE', $id, $alreadyVisible ? 'changed' : 'added', $alreadyVisible ? 'Заказ передан другому филиалу' : 'Заказ передан филиалу и добавлен в планировщик', [
+            'Филиал' => ['before' => $alreadyVisible ? $o['shop'] : '', 'after' => $shop],
+            'Статус' => ['before' => $o['status'], 'after' => $status],
+        ]);
+        if ($alreadyVisible && $o['shop'] !== $shop) {
+            Db::exec('UPDATE orders SET plannerChangedAt = NOW(), plannerChangedByUserId = ? WHERE id = ?', [Auth::user()['id'] ?? null, $id]);
+        }
+    }
+    $back = Http::str('back', 20);
+    Http::redirect($back === 'list' ? '/admin/orders' : "/admin/orders/$id");
 });
 
 // Заказ «уточнить адрес у получателя»: флорист вписывает адрес, время и доплату за доставку.

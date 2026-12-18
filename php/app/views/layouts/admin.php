@@ -6,6 +6,7 @@ $items = [
     '/admin/collections' => ['Коллекции', 'catalog'],
     '/admin/addons' => ['Доп. товары', 'catalog'],
     '/admin/orders' => ['Заказы', 'orders'],
+    '/admin/planner' => ['Планировщик', 'planner'],
     '/admin/analytics' => ['Поведение', 'orders'],
     '/admin/stock' => ['Финансы', 'stock'],
     '/admin/delivery' => ['Доставка', 'delivery'],

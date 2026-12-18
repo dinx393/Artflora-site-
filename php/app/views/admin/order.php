@@ -15,7 +15,10 @@ $eventLabel = ['page' => 'Просмотрел', 'bouquet_click' => 'Кликн�
 <a href="/admin/orders" class="small">← Все заказы</a>
 <div class="row between">
   <h1>Заказ № <?= e($o['number']) ?></h1>
-  <span class="pill" style="font-size: 15px"><?= e(ADMIN_STATUS_LABEL[$o['status']]) ?></span>
+  <div class="row" style="gap: 8px; flex-wrap: wrap; justify-content: flex-end">
+    <a class="btn btn-outline" href="/admin/planner/site/<?= (int) $o['id'] ?>">Открыть в планировщике</a>
+    <span class="pill" style="font-size: 15px"><?= e(admin_order_status_label($o['status'], $o['shop'])) ?></span>
+  </div>
 </div>
 <div class="admin-grid">
   <div class="stack" style="gap: 16px">
@@ -36,7 +39,7 @@ $eventLabel = ['page' => 'Просмотрел', 'bouquet_click' => 'Кликн�
     </div>
     <div class="card stack" style="gap: 6px">
       <span class="label"><?= $o['deliveryMethod'] === 'PICKUP' ? 'Самовывоз' : 'Доставка' ?></span>
-      <span><b><?= e(admin_date($o['deliveryDate'], true)) ?></b>, <?= e($o['deliverySlot'] ?: 'время уточнить') ?></span>
+      <span><b><?= e(planner_date($o['deliveryDate'])) ?></b>, <?= e($o['deliverySlot'] ?: 'время уточнить') ?></span>
       <?php if ($o['deliveryMethod'] === 'DELIVERY'): ?>
         <?php if ($o['addressUnknown']): ?>
           <span class="pill" style="align-self: flex-start; background: var(--lavender)">Адрес и время уточнить у получателя</span>
@@ -138,7 +141,11 @@ $eventLabel = ['page' => 'Просмотрел', 'bouquet_click' => 'Кликн�
       <label class="field">
         <span>Статус</span>
         <select class="input" name="status">
-          <?php foreach (ADMIN_STATUS_LABEL as $k => $l): ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?>
+          <option value="NEW" <?= $o['status'] === 'NEW' ? 'selected' : '' ?>>Новый</option>
+          <?php foreach (Settings::get('delivery')['shops'] as $statusShop): $isAssigned = $o['status'] === 'CONFIRMED' && $o['shop'] === $statusShop['code']; ?>
+            <option value="CONFIRMED:<?= e($statusShop['code']) ?>" <?= $isAssigned ? 'selected' : '' ?>><?= e(($isAssigned ? 'Передан ' : 'Передать ') . admin_shop_dative($statusShop['code'])) ?></option>
+          <?php endforeach ?>
+          <?php foreach (ADMIN_STATUS_LABEL as $k => $l): if (in_array($k, ['NEW', 'CONFIRMED'], true)) continue; ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?>
         </select>
       </label>
       <span class="small muted">«Выполнен» — заказ сам отмечается оплаченным.</span>

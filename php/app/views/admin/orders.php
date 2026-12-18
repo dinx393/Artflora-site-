@@ -18,20 +18,25 @@ $shopNames = array_column(Settings::get('delivery')['shops'], 'name', 'code'); ?
   <p class="muted">Заказов нет.</p>
 <?php else: ?>
   <div class="table-wrap">
-    <table class="table">
+    <table class="table orders-list">
       <thead><tr><th>№</th><th>Когда</th><th>Что</th><th>Куда</th><th>Клиент</th><th>Сумма</th><th>Статус</th></tr></thead>
       <tbody>
         <?php foreach ($orders as $o): ?>
-          <tr>
+          <tr class="<?= $o['status'] === 'NEW' ? 'order-new' : '' ?>">
             <td><a href="/admin/orders/<?= $o['id'] ?>" style="font-weight: 800"><?= e($o['number']) ?></a></td>
-            <td class="small"><?= e(admin_date($o['deliveryDate'])) ?>, <?= e($o['deliverySlot'] ?: 'время ?') ?></td>
+            <td class="small"><?= e(planner_date($o['deliveryDate'])) ?>, <?= e($o['deliverySlot'] ?: 'время ?') ?></td>
             <td class="small"><?= e(implode(', ', array_map(fn ($i) => $i['name'] . ($i['size'] ? " {$i['size']}" : '') . ($i['qty'] > 1 ? " ×{$i['qty']}" : ''), $o['items']))) ?></td>
             <td class="small"><?= e($o['deliveryMethod'] === 'PICKUP' ? 'Самовывоз · ' . ($shopNames[$o['shop']] ?? $o['shop']) : ($o['address'] ?: ($o['addressUnknown'] ? 'Уточнить у получателя' : ''))) ?></td>
             <td class="small"><?= e($o['customerName']) ?><br><?= e(Text::phone($o['customerPhone'])) ?><?php if (!empty($o['company'])): ?><br><b>Безнал: <?= e(Checkout::companyTitle(Db::fromJson($o['company'], []))) ?></b><?php endif ?></td>
             <td style="font-weight: 800" class="o-sum"><?= e(Money::format($o['totalKop'])) ?><?php if ($o['paid']): ?><div class="pill ok">оплачен</div><?php endif ?></td>
             <td>
-              <select class="st-pick st-<?= e($o['status']) ?>" data-id="<?= (int) $o['id'] ?>" data-was="<?= e($o['status']) ?>" aria-label="Статус заказа <?= e($o['number']) ?>">
-                <?php foreach (ADMIN_STATUS_LABEL as $k => $l): ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?>
+              <?php $currentSelection = $o['status'] === 'CONFIRMED' && Planner::validShop($o['shop']) ? 'CONFIRMED:' . $o['shop'] : $o['status']; ?>
+              <select class="st-pick st-<?= e($o['status']) ?>" data-id="<?= (int) $o['id'] ?>" data-was="<?= e($currentSelection) ?>" aria-label="Статус заказа <?= e($o['number']) ?>">
+                <option value="NEW" <?= $o['status'] === 'NEW' ? 'selected' : '' ?>>Новый</option>
+                <?php foreach (Settings::get('delivery')['shops'] as $statusShop): $isAssigned = $currentSelection === 'CONFIRMED:' . $statusShop['code']; ?>
+                  <option value="CONFIRMED:<?= e($statusShop['code']) ?>" <?= $isAssigned ? 'selected' : '' ?>><?= e(($isAssigned ? 'Передан ' : 'Передать ') . admin_shop_dative($statusShop['code'])) ?></option>
+                <?php endforeach ?>
+                <?php foreach (ADMIN_STATUS_LABEL as $k => $l): if (in_array($k, ['NEW', 'CONFIRMED'], true)) continue; ?><option value="<?= $k ?>" <?= $o['status'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?>
               </select>
             </td>
           </tr>
@@ -51,6 +56,13 @@ $shopNames = array_column(Settings::get('delivery')['shops'], 'name', 'code'); ?
   .st-pick.st-CANCELLED { background-color: #eee; color: #777; }
   .st-pick.busy { opacity: .5; }
   .st-msg { display: block; font-size: 12px; margin-top: 3px; }
+  .orders-list tr.order-new { box-shadow: inset 4px 0 #c62828; }
+  .orders-list tr.order-new > td { background: #fff0f0; border-color: #efc2c2; }
+  .orders-list tr.order-new > td:first-child a { color: #a71926; }
+  @media (max-width: 860px) {
+    .orders-list tr.order-new { background: #fff0f0; border-color: #d96c76 !important; box-shadow: inset 5px 0 #c62828, 0 6px 18px rgba(198, 40, 40, .1); }
+    .orders-list tr.order-new > td { background: transparent; }
+  }
 </style>
 <script>
 document.querySelectorAll('.st-pick').forEach(function (sel) {
@@ -64,8 +76,12 @@ document.querySelectorAll('.st-pick').forEach(function (sel) {
     fetch('/admin/orders/update', { method: 'POST', body: body, credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) {
-        if (!d.ok || d.status !== now) throw 0;
-        sel.className = 'st-pick st-' + now; sel.dataset.was = now;
+        if (!d.ok || d.selection !== now) throw 0;
+        sel.className = 'st-pick st-' + d.status; sel.dataset.was = d.selection;
+        sel.closest('tr').classList.toggle('order-new', d.status === 'NEW');
+        Array.from(sel.options).forEach(function (option) {
+          if (option.value.indexOf('CONFIRMED:') === 0) option.textContent = (option.value === d.selection ? 'Передан ' : 'Передать ') + (option.value.endsWith('uruchye') ? 'Уручью' : 'Малиновке');
+        });
         var sum = sel.closest('tr').querySelector('.o-sum');
         if (d.paid && sum && !sum.querySelector('.pill')) { var p = document.createElement('div'); p.className = 'pill ok'; p.textContent = 'оплачен'; sum.appendChild(p); }
         note.textContent = '✓ сохранено'; note.style.color = 'var(--olive)';
