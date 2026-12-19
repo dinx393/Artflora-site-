@@ -666,6 +666,15 @@ tr.dragging { opacity: .45; }
 .planner-table-photo { position: relative; display: block; width: 66px; height: 66px; }
 .planner-table-photo img { width: 66px; height: 66px; object-fit: cover; border-radius: 9px; }
 .planner-table-photo b { position: absolute; right: -4px; bottom: -4px; padding: 2px 5px; border-radius: 999px; color: white; background: var(--cherry); font-size: 10px; }
+.planner-copy-field { display: grid; grid-template-columns: minmax(110px, 1fr) auto; gap: 7px; align-items: center; margin-top: 7px; }
+.planner-copy-field + .planner-copy-field { padding-top: 7px; border-top: 1px solid var(--line-soft); }
+.planner-copy-field span { min-width: 0; overflow-wrap: anywhere; }
+.planner-copy-field.can-copy { cursor: copy; border-radius: 8px; }
+.planner-copy-field.can-copy:hover { background: var(--blush); }
+.planner-copy-field small { display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.planner-copy-value { padding: 5px 7px; border: 1px solid var(--cherry); border-radius: 8px; color: var(--cherry); background: white; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.planner-copy-value:hover { color: white; background: var(--cherry); }
+.planner-copy-value.copied { border-color: #24733a; color: #24733a; background: #dff3e3; }
 .planner-month-nav { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .planner-month-nav h2 { margin: 0; min-width: 220px; text-align: center; }
 .planner-calendar { display: grid; grid-template-columns: repeat(7, minmax(70px, 1fr)); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: var(--white); }
@@ -723,8 +732,8 @@ tr.dragging { opacity: .45; }
 .planner-fields-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .planner-date-control { position: relative; display: flex; align-items: center; }
 .planner-date-control .input { padding-right: 48px; }
-.planner-date-button { position: absolute; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--blush); cursor: pointer; font-size: 17px; }
-#planner-date-picker { position: absolute; right: 12px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.planner-date-button { position: absolute; right: 8px; z-index: 1; width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--blush); pointer-events: none; font-size: 17px; }
+#planner-date-picker { position: absolute; right: 8px; z-index: 2; width: 34px; height: 34px; opacity: 0; cursor: pointer; }
 .planner-unclear { padding: 9px; margin: -9px; border-radius: 12px; background: #fff6d8; }
 .planner-unclear > small { display: block; color: #8a5c00; font-weight: 700; }
 .field:not(.planner-unclear) > small { display: none; }
@@ -752,8 +761,7 @@ tr.dragging { opacity: .45; }
 .planner-ready-preview img { width: 100%; height: 100%; object-fit: contain; }
 .planner-ready-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .planner-paste-hint { margin: -4px 0 0; }
-.planner-more summary { cursor: pointer; }
-.planner-more[open] summary { margin-bottom: 16px; }
+.planner-more-title { margin-bottom: 16px; }
 .planner-more > div, .planner-more > label { margin-top: 12px; }
 .planner-save { align-self: flex-start; min-width: 220px; }
 .planner-status-big { border-radius: 999px; background: var(--blush); padding: 8px 14px; font-weight: 800; }

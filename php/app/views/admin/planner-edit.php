@@ -8,7 +8,7 @@ $selectedTime = (string) ($draft['executionTime'] ?? '');
 $knownTime = in_array($selectedTime, Slots::ALL, true);
 $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
 ?>
-<a href="/admin/planner?view=<?= Planner::isShop() ? 'all' : 'today' ?>" class="small">← Планировщик</a>
+<a href="<?= e($backUrl ?? (Planner::isShop() ? '/admin/planner?view=all' : '/admin/planner?view=today')) ?>" class="small">← Планировщик</a>
 
 <?php if ($isNew && $mode === ''): ?>
   <h1>Создать заказ</h1>
@@ -44,7 +44,7 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
     <section class="card stack" style="gap: 14px">
       <div class="row between"><b>Главное</b><span class="small muted">Без даты или филиала заказ сохранится в «Требует уточнения»</span></div>
       <div class="planner-fields-3">
-        <label class="field<?= $fieldClass('executionDate') ?>"><span>Дата исполнения</span><span class="planner-date-control"><input class="input" id="planner-date-display" value="<?= !empty($draft['executionDate']) ? e(date('d.m.Y', strtotime($draft['executionDate']))) : '' ?>" placeholder="дд.мм.гггг" inputmode="numeric" pattern="[0-9]{2}\.[0-9]{2}\.[0-9]{4}" <?= Planner::isShop() ? 'required' : '' ?>><button type="button" class="planner-date-button" id="planner-date-button" aria-label="Выбрать дату">📅</button><input type="date" id="planner-date-picker" value="<?= e($draft['executionDate'] ?? '') ?>" tabindex="-1" aria-hidden="true"><input type="hidden" name="executionDate" id="planner-date-value" value="<?= e($draft['executionDate'] ?? '') ?>"></span><small>Нужно уточнить</small></label>
+        <label class="field<?= $fieldClass('executionDate') ?>"><span>Дата исполнения</span><span class="planner-date-control"><input class="input" id="planner-date-display" value="<?= !empty($draft['executionDate']) ? e(date('d.m.Y', strtotime($draft['executionDate']))) : '' ?>" placeholder="дд.мм.гггг" inputmode="numeric" pattern="[0-9]{2}\.[0-9]{2}\.[0-9]{4}" <?= Planner::isShop() ? 'required' : '' ?>><button type="button" class="planner-date-button" id="planner-date-button" aria-hidden="true">📅</button><input type="date" id="planner-date-picker" value="<?= e($draft['executionDate'] ?? '') ?>" aria-label="Выбрать дату исполнения"><input type="hidden" name="executionDate" id="planner-date-value" value="<?= e($draft['executionDate'] ?? '') ?>"></span><small>Нужно уточнить</small></label>
         <label class="field"><span>Время или интервал</span><select class="input" name="executionTime">
           <option value="">Уточняем</option>
           <?php if ($selectedTime !== '' && !$knownTime): ?><option value="<?= e($selectedTime) ?>" selected>Указано ранее: <?= e($selectedTime) ?></option><?php endif ?>
@@ -73,8 +73,8 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
     <?php endif ?>
     </div>
 
-    <details class="card planner-more" <?= !$isNew ? 'open' : '' ?>>
-      <summary><b>Контакты, адрес, сумма и комментарии</b></summary>
+    <section class="card planner-more">
+      <div class="planner-more-title"><b>Контакты, адрес, сумма и комментарии</b></div>
       <div class="planner-fields-2">
         <label class="field"><span>Имя заказчика</span><input class="input" name="customerName" value="<?= e($draft['customerName'] ?? '') ?>"></label>
         <label class="field"><span>Телефон заказчика</span><input class="input" name="customerPhone" value="<?= e($draft['customerPhone'] ?? '') ?>" inputmode="tel"></label>
@@ -95,7 +95,7 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
       <label class="field"><span>Текст открытки</span><textarea class="input" name="cardText" rows="3"><?= e($draft['cardText'] ?? '') ?></textarea></label>
       <label class="field"><span>Комментарий</span><textarea class="input" name="comment" rows="4"><?= e($draft['comment'] ?? '') ?></textarea></label>
       <?php if (!empty($draft['sourceText'])): ?><label class="field"><span>Исходный текст</span><textarea class="input" rows="7" readonly><?= e($draft['sourceText']) ?></textarea></label><?php endif ?>
-    </details>
+    </section>
     <button class="btn planner-save">Сохранить заказ</button>
   </form>
   <?php else: ?>

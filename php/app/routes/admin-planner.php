@@ -19,6 +19,12 @@ function planner_date(?string $ymd): string
     return date('d.m.Y', strtotime($ymd));
 }
 
+function planner_back_url(): string
+{
+    $back = Http::str('back', 1000);
+    return preg_match('#^/admin/planner(?:\?|$)#', $back) ? $back : (Planner::isShop() ? '/admin/planner?view=all' : '/admin/planner?view=today');
+}
+
 function planner_post_data(): array
 {
     $date = Http::str('executionDate', 10);
@@ -228,7 +234,7 @@ Http::get('/admin/planner/manual/{id}', function (string $id) {
         'title' => 'Заказ ' . $order['card']['number'], 'mode' => 'manual', 'draft' => $draft, 'saveKey' => $r['saveKey'],
         'shops' => Settings::get('delivery')['shops'], 'isNew' => false, 'type' => 'MANUAL', 'id' => (int) $id,
         'history' => Planner::historyRows('MANUAL', (int) $id), 'autoPhoto' => '', 'canEdit' => Planner::canEdit(),
-        'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'),
+        'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'), 'backUrl' => planner_back_url(),
     ]);
 });
 
@@ -250,7 +256,7 @@ Http::get('/admin/planner/site/{id}', function (string $id) {
         'title' => 'Заказ № ' . $r['number'], 'mode' => 'manual', 'draft' => $draft, 'saveKey' => '',
         'shops' => Settings::get('delivery')['shops'], 'isNew' => false, 'type' => 'SITE', 'id' => (int) $id,
         'history' => Planner::historyRows('SITE', (int) $id), 'autoPhoto' => Planner::siteProductPhoto((int) $id),
-        'canEdit' => Planner::canEdit(), 'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'),
+        'canEdit' => Planner::canEdit(), 'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'), 'backUrl' => planner_back_url(),
     ]);
 });
 

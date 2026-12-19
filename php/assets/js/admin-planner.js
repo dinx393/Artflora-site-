@@ -140,18 +140,51 @@
     var readyPreview = document.getElementById("planner-ready-preview");
     var readyPaste = document.getElementById("planner-ready-paste");
     var readyCopy = document.getElementById("planner-ready-copy");
-    var readyDownload = document.getElementById("planner-ready-download");
+    var readySave = document.getElementById("planner-ready-save");
     var readyRemove = document.getElementById("planner-ready-remove");
     var readyMsg = document.getElementById("planner-ready-msg");
     var readyUrl = "/admin/planner/ready-photo?type=" + encodeURIComponent(ready.dataset.type) + "&id=" + encodeURIComponent(ready.dataset.id);
+    var readyShareFile = null;
+
+    function prepareReadyFile(path) {
+      readyShareFile = null;
+      if (!path) return Promise.resolve(null);
+      return fetch(path, { credentials: "same-origin" }).then(function (response) {
+        if (!response.ok) throw new Error("Не удалось открыть фото");
+        return response.blob();
+      }).then(function (blob) {
+        var extension = blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg";
+        var baseName = (readySave && readySave.dataset.filename || "готовый-букет.jpg").replace(/\.[^.]+$/, "");
+        readyShareFile = new File([blob], baseName + extension, { type: blob.type || "image/jpeg" });
+        return readyShareFile;
+      }).catch(function () { readyShareFile = null; return null; });
+    }
+
+    function shareReadyPhoto() {
+      var img = readyPreview.querySelector("img");
+      if (!img) { readyMsg.textContent = "Сначала добавьте фото готового букета."; return Promise.resolve(); }
+      var prepared = readyShareFile ? Promise.resolve(readyShareFile) : prepareReadyFile(img.src);
+      readyMsg.textContent = "Подготавливаем фото…";
+      return prepared.then(function (file) {
+        if (!file) throw new Error("Не удалось подготовить фото");
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          readyMsg.textContent = "Выберите «Сохранить изображение» или приложение для отправки.";
+          return navigator.share({ files: [file], title: "Фото готового букета" });
+        }
+        var link = document.createElement("a");
+        link.href = URL.createObjectURL(file); link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+        readyMsg.textContent = "Фото сохранено в загрузки браузера.";
+      });
+    }
 
     function showReady(path) {
       readyPreview.innerHTML = '<a href="' + path + '" target="_blank"><img src="' + path + '" alt="Готовый букет"></a>';
       readyCopy.hidden = false;
-      readyDownload.hidden = false;
-      readyDownload.href = path;
+      readySave.hidden = false;
       readyRemove.hidden = false;
       ready.dataset.photo = path;
+      prepareReadyFile(path);
     }
     function uploadReady(photo) {
       if (!photo || !/^image\//.test(photo.type || "")) { readyMsg.textContent = "В буфере нет фотографии."; return; }
@@ -208,21 +241,37 @@
     }
     if (readyCopy) readyCopy.addEventListener("click", function () {
       var img = readyPreview.querySelector("img");
-      if (!img || !navigator.clipboard || !window.ClipboardItem) { readyMsg.textContent = "Откройте фото и удерживайте его, чтобы скопировать."; return; }
+      if (!img) return;
+      if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.share) {
+        shareReadyPhoto().catch(function (e) { if (e.name !== "AbortError") readyMsg.textContent = e.message; });
+        return;
+      }
+      if (!navigator.clipboard || !window.ClipboardItem) {
+        shareReadyPhoto().catch(function (e) { if (e.name !== "AbortError") readyMsg.textContent = e.message; });
+        return;
+      }
       readyMsg.textContent = "Копируем…";
       pngBlob(img.src).then(function (blob) {
         return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       }).then(function () { readyMsg.textContent = "Фото скопировано — его можно вставить в Telegram."; })
-        .catch(function () { readyMsg.textContent = "Браузер не разрешил копирование. Откройте фото и удерживайте его."; });
+        .catch(function () {
+          readyMsg.textContent = "Этот браузер не копирует фотографии — открываем системное меню.";
+          return shareReadyPhoto().catch(function (e) { if (e.name !== "AbortError") readyMsg.textContent = e.message; });
+        });
+    });
+    if (readySave) readySave.addEventListener("click", function () {
+      shareReadyPhoto().catch(function (e) { if (e.name !== "AbortError") { readyMsg.textContent = e.message; readyMsg.style.color = "var(--danger)"; } });
     });
     if (readyRemove) readyRemove.addEventListener("click", function () {
       if (!confirm("Удалить фото готового букета из заказа?")) return;
       ArtfloraAdmin.post("/admin/planner/ready-photo/remove?type=" + encodeURIComponent(ready.dataset.type) + "&id=" + encodeURIComponent(ready.dataset.id), {}).then(function (r) {
         if (!r.ok) throw new Error(r.error || "Не удалось удалить фото");
         readyPreview.innerHTML = "<span>Фото ещё не добавлено</span>";
-        readyCopy.hidden = true; readyDownload.hidden = true; readyDownload.href = "#"; readyRemove.hidden = true; ready.dataset.photo = "";
+        readyCopy.hidden = true; readySave.hidden = true; readyRemove.hidden = true; ready.dataset.photo = ""; readyShareFile = null;
         readyMsg.textContent = "Фото удалено.";
       }).catch(function (e) { readyMsg.textContent = e.message; readyMsg.style.color = "var(--danger)"; });
     });
+    var initialReadyImage = readyPreview.querySelector("img");
+    if (initialReadyImage) prepareReadyFile(initialReadyImage.src);
   }
 })();
