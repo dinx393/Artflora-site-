@@ -719,6 +719,8 @@ tr.dragging { opacity: .45; }
 .planner-acceptance-state { align-self: flex-start; display: inline-flex; padding: 6px 10px; margin: 0 0 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
 .planner-acceptance-state.waiting { background: #fde4e4; color: #9d1717; }
 .planner-acceptance-state.accepted { background: #dff3e3; color: #24733a; }
+.planner-shop-order { align-self: flex-start; display: inline-flex; padding: 5px 9px; margin: 0 0 8px; border-radius: 999px; background: #eee5ff; color: #604095; font-size: 12px; font-weight: 800; }
+.planner-table-tag.source.shop-order { background: #eee5ff; color: #604095; font-weight: 800; }
 .planner-waiting-title { margin: 4px 0 -4px; color: #a41925; }
 .planner-queue-title { margin: 10px 0 -4px; color: var(--ink); }
 .planner-untimed { margin: 16px 0 0; color: var(--muted); }

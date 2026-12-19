@@ -1,6 +1,11 @@
 <?php
 
 group('Планировщик');
+test('заказ магазина определяется отдельно от ручного заказа администратора', function () {
+    ok(Planner::isShopOrder(['type' => 'MANUAL', 'source' => 'Заказ магазина']));
+    eq(Planner::isShopOrder(['type' => 'MANUAL', 'source' => 'Instagram']), false);
+    eq(Planner::isShopOrder(['type' => 'SITE', 'source' => 'Заказ магазина']), false);
+});
 
 test('разбирает однострочное сообщение и не смешивает состав с адресом', function () {
     $now = new DateTimeImmutable('2026-12-18 12:00:00', new DateTimeZone('Europe/Minsk'));

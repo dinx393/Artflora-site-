@@ -29,7 +29,7 @@ $cardHref = static fn (array $card) => $card['href'] . '?back=' . rawurlencode($
       ?>
       <tr class="status-<?= e($card['status']) ?>" data-href="<?= e($cardHref($card)) ?>" tabindex="0">
         <td><a href="<?= e($cardHref($card)) ?>"><b><?= e($card['number']) ?></b></a></td>
-        <td><span class="planner-table-tag source"><?= e($card['source']) ?></span></td>
+        <td><span class="planner-table-tag source<?= Planner::isShopOrder($card) ? ' shop-order' : '' ?>"><?= e($card['source']) ?></span></td>
         <td><b><?= e(planner_date($card['date'])) ?></b><br><span><?= $card['time'] ? e($card['time']) : 'Без точного времени' ?></span></td>
         <td>
           <span class="planner-table-tag method"><?= $card['method'] === 'PICKUP' ? 'Самовывоз' : 'Доставка' ?></span>

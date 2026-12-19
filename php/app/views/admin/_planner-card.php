@@ -15,12 +15,13 @@
       <a href="<?= e($card['href']) ?>"><strong><?= e(admin_order_status_label($card['status'], $card['shop'])) ?></strong><span>№<?= e($card['number']) ?></span></a>
       <?php if ($card['changedAt']): ?><span class="planner-changed">Изменён</span><?php endif ?>
     </div>
+    <?php if (Planner::isShopOrder($card)): ?><div class="planner-shop-order">Заказ магазина · <?= e($shopNames[$card['shop']] ?? 'Филиал') ?></div><?php endif ?>
     <?php if (!Planner::isShop()): ?><div class="planner-acceptance-state <?= empty($card['acceptedAt']) ? 'waiting' : 'accepted' ?>"><?= empty($card['acceptedAt']) ? 'Магазин ещё не принял' : 'Принят магазином' ?></div><?php endif ?>
     <a href="<?= e($card['href']) ?>" class="planner-card-main">
       <b><?= e($dateLabel) ?><?= $card['time'] ? ', ' . e($card['time']) : '' ?></b>
       <span class="planner-items"><?= $card['items'] !== '' ? nl2br(e($card['items'])) : 'Стандартный заказ' ?></span>
       <?php if ($card['method']): ?><span><?= $card['method'] === 'PICKUP' ? 'Самовывоз' : 'Доставка' ?><?= $card['address'] ? ' · ' . e($card['address']) : '' ?></span><?php endif ?>
-      <?php if (!Planner::isShop()): ?><span class="small muted"><?= e($shopNames[$card['shop']] ?? 'Филиал не назначен') ?> · <?= $card['type'] === 'SITE' ? 'с сайта' : 'внесён вручную' ?></span><?php endif ?>
+      <?php if (!Planner::isShop()): ?><span class="small muted"><?= e($shopNames[$card['shop']] ?? 'Филиал не назначен') ?> · <?= $card['type'] === 'SITE' ? 'с сайта' : (Planner::isShopOrder($card) ? 'заказ магазина' : 'внесён администратором') ?></span><?php endif ?>
     </a>
   </div>
 </article>

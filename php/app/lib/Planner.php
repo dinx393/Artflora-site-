@@ -32,6 +32,11 @@ final class Planner
         return self::isShop() || self::canEdit();
     }
 
+    public static function isShopOrder(array $card): bool
+    {
+        return $card['type'] === 'MANUAL' && ($card['source'] ?? '') === 'Заказ магазина';
+    }
+
     public static function referencePhotos(array $row, string $type): array
     {
         $json = $type === 'SITE' ? ($row['plannerPhotos'] ?? null) : ($row['photos'] ?? null);
