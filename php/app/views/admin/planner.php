@@ -22,6 +22,7 @@ $working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCEL
   <a class="<?= $view === 'today' ? 'on' : '' ?>" href="<?= e($q(['view' => 'today', 'date' => null])) ?>">Сегодня</a>
   <a class="<?= $view === 'tomorrow' ? 'on' : '' ?>" href="<?= e($q(['view' => 'tomorrow', 'date' => null])) ?>">Завтра</a>
   <a class="<?= $view === 'all' ? 'on' : '' ?>" href="<?= e($q(['view' => 'all', 'date' => null])) ?>">Все</a>
+  <?php if (!Planner::isShop()): ?><a class="<?= $view === 'table' ? 'on' : '' ?>" href="<?= e($q(['view' => 'table', 'date' => null])) ?>">Таблица</a><?php endif ?>
   <?php if ($canEdit): ?><a class="<?= $view === 'clarify' ? 'on' : '' ?>" href="<?= e($q(['view' => 'clarify', 'date' => null])) ?>">Требует уточнения</a><?php endif ?>
 </nav>
 
@@ -29,6 +30,10 @@ $working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCEL
   <input type="hidden" name="view" value="<?= e($view) ?>">
   <?php if ($view === 'calendar'): ?><input type="hidden" name="month" value="<?= e($month->format('Y-m')) ?>"><?php endif ?>
   <?php if ($selectedDate): ?><input type="hidden" name="date" value="<?= e($selectedDate) ?>"><?php endif ?>
+  <?php if ($view === 'table'): ?>
+    <label class="planner-filter-date"><span>С</span><input class="input" type="date" name="from" value="<?= e($tableFrom) ?>"></label>
+    <label class="planner-filter-date"><span>По</span><input class="input" type="date" name="to" value="<?= e($tableTo) ?>"></label>
+  <?php endif ?>
   <?php if ($canEdit): ?>
     <select class="input" name="shop" aria-label="Филиал">
       <option value="">Оба филиала</option>
@@ -47,7 +52,9 @@ $working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCEL
   <button class="btn btn-outline">Показать</button>
 </form>
 
-<?php if ($view === 'calendar' && $selectedDate === ''): ?>
+<?php if ($view === 'table'): ?>
+  <?php require __DIR__ . '/_planner-table.php'; ?>
+<?php elseif ($view === 'calendar' && $selectedDate === ''): ?>
   <div class="planner-month-nav">
     <a class="btn-ghost" href="<?= e($q(['month' => $month->modify('-1 month')->format('Y-m'), 'date' => null])) ?>">←</a>
     <h2><?= e(mb_strtoupper(mb_substr($monthTitle, 0, 1)) . mb_substr($monthTitle, 1)) ?></h2>

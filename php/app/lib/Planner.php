@@ -99,6 +99,10 @@ final class Planner
             'type' => 'SITE', 'id' => (int) $o['id'], 'number' => (string) $o['number'], 'status' => $o['status'],
             'date' => $o['deliveryDate'], 'time' => $o['deliverySlot'], 'shop' => $o['shop'], 'method' => $o['deliveryMethod'],
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
+            'recipientName' => $o['recipientName'], 'recipientPhone' => $o['recipientPhone'],
+            'source' => trim((string) ($o['plannerSource'] ?? '')) ?: (trim((string) ($o['sourceLast'] ?? '')) ?: (trim((string) ($o['source'] ?? '')) ?: 'Сайт')),
+            'courier' => (string) ($o['plannerCourier'] ?? ''), 'bouquetKop' => (int) $o['itemsKop'],
+            'deliveryKop' => (int) $o['deliveryKop'], 'prepaymentKop' => $o['prepaymentKop'] ?? null, 'paid' => (bool) $o['paid'],
             'photo' => ($photos[0] ?? '') ?: $autoPhoto, 'photos' => $photos ?: ($autoPhoto ? [$autoPhoto] : []), 'customPhoto' => (string) ($photos[0] ?? ''),
             'changedAt' => $o['plannerChangedAt'], 'needsClarification' => false,
             'acceptedAt' => $o['shopAcceptedAt'] ?? null,
@@ -114,6 +118,10 @@ final class Planner
             'type' => 'MANUAL', 'id' => (int) $o['id'], 'number' => 'Р-' . $o['number'], 'status' => $o['status'],
             'date' => $o['executionDate'], 'time' => $o['executionTime'], 'shop' => $o['shop'], 'method' => $o['deliveryMethod'],
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
+            'recipientName' => $o['recipientName'], 'recipientPhone' => $o['recipientPhone'],
+            'source' => trim((string) ($o['source'] ?? '')) ?: 'Вручную', 'courier' => (string) ($o['courier'] ?? ''),
+            'bouquetKop' => $o['totalKop'] ?? null, 'deliveryKop' => $o['deliveryKop'] ?? null,
+            'prepaymentKop' => $o['prepaymentKop'] ?? null, 'paid' => (bool) $o['paid'],
             'photo' => (string) ($photos[0] ?? ''), 'photos' => $photos, 'customPhoto' => (string) ($photos[0] ?? ''), 'changedAt' => $o['changedAt'],
             'acceptedAt' => $o['shopAcceptedAt'] ?? null,
             'needsClarification' => !$o['executionDate'] || !$o['shop'], 'href' => '/admin/planner/manual/' . $o['id'], 'siteOrderId' => null,
@@ -189,7 +197,8 @@ final class Planner
         $low = mb_strtolower($text);
         $out = ['executionDate' => '', 'executionTime' => '', 'shop' => '', 'deliveryMethod' => '', 'items' => '',
             'customerName' => '', 'customerPhone' => '', 'recipientName' => '', 'recipientPhone' => '', 'address' => '',
-            'total' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => $text, 'unclear' => []];
+            'total' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => $text,
+            'source' => '', 'courier' => '', 'unclear' => []];
 
         if (preg_match('/\bсегодня\b/u', $low)) $out['executionDate'] = $now->format('Y-m-d');
         elseif (preg_match('/\bзавтра\b/u', $low)) $out['executionDate'] = $now->modify('+1 day')->format('Y-m-d');

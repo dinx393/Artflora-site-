@@ -56,6 +56,8 @@ function planner_post_data(): array
         'cardText' => Http::str('cardText', 3000),
         'comment' => Http::str('comment', 5000),
         'sourceText' => Http::str('sourceText', 30000),
+        'source' => Http::str('source', 100),
+        'courier' => Http::str('courier', 100),
         'photo' => (string) ($photos[0] ?? ''),
         'photos' => Db::json($photos),
     ];
@@ -84,7 +86,8 @@ function planner_changed(array $old, array $new, array $labels): array
 Http::get('/admin/planner', function () {
     Auth::requireAdmin('planner');
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Minsk'));
-    $view = in_array($_GET['view'] ?? '', ['calendar', 'today', 'tomorrow', 'all', 'clarify'], true) ? $_GET['view'] : (Planner::isShop() ? 'all' : 'calendar');
+    $view = in_array($_GET['view'] ?? '', ['calendar', 'today', 'tomorrow', 'all', 'clarify', 'table'], true) ? $_GET['view'] : (Planner::isShop() ? 'all' : 'calendar');
+    if ($view === 'table' && Planner::isShop()) Http::abort(403);
     $monthRaw = is_string($_GET['month'] ?? null) && preg_match('/^\d{4}-\d{2}$/', $_GET['month']) ? $_GET['month'] : $today->format('Y-m');
     $month = DateTimeImmutable::createFromFormat('!Y-m', $monthRaw, new DateTimeZone('Europe/Minsk')) ?: $today->modify('first day of this month');
     $date = is_string($_GET['date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date']) ? $_GET['date'] : '';
@@ -94,9 +97,14 @@ Http::get('/admin/planner', function () {
     $status = array_key_exists($_GET['status'] ?? '', Planner::STATUS) ? $_GET['status'] : '';
     $method = in_array($_GET['method'] ?? '', ['DELIVERY', 'PICKUP'], true) ? $_GET['method'] : '';
 
+    $tableFrom = is_string($_GET['from'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['from']) ? $_GET['from'] : $today->format('Y-m-d');
+    $tableTo = is_string($_GET['to'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['to']) ? $_GET['to'] : $today->modify('+1 year')->format('Y-m-d');
+    if ($tableFrom > $tableTo) [$tableFrom, $tableTo] = [$tableTo, $tableFrom];
+
     if ($view === 'today') $from = $to = $today->format('Y-m-d');
     elseif ($view === 'tomorrow') $from = $to = $today->modify('+1 day')->format('Y-m-d');
     elseif ($view === 'all') { $from = $today->format('Y-m-d'); $to = $today->modify('+1 year')->format('Y-m-d'); }
+    elseif ($view === 'table') { $from = $tableFrom; $to = $tableTo; }
     elseif ($view === 'clarify') { $from = $to = null; }
     else {
         $from = $month->format('Y-m-01');
@@ -112,6 +120,7 @@ Http::get('/admin/planner', function () {
         'title' => 'Планировщик', 'view' => $view, 'cards' => $cards, 'counts' => $counts, 'month' => $month,
         'selectedDate' => $date, 'shop' => $shop, 'status' => $status, 'method' => $method,
         'shops' => Settings::get('delivery')['shops'], 'today' => $today, 'canEdit' => Planner::canCreate(),
+        'tableFrom' => $tableFrom, 'tableTo' => $tableTo,
     ]);
 });
 
@@ -122,7 +131,8 @@ Http::get('/admin/planner/new', function () {
     $draft = [
         'executionDate' => '', 'executionTime' => '', 'shop' => Planner::shopScope(), 'deliveryMethod' => '', 'items' => '',
         'customerName' => '', 'customerPhone' => '', 'recipientName' => '', 'recipientPhone' => '', 'address' => '',
-        'total' => '', 'deliveryPrice' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => '', 'photo' => '', 'photos' => [], 'readyPhoto' => '', 'unclear' => [],
+        'total' => '', 'deliveryPrice' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => '',
+        'source' => '', 'courier' => '', 'photo' => '', 'photos' => [], 'readyPhoto' => '', 'unclear' => [],
     ];
     return admin_page('planner-edit', [
         'title' => 'Новый заказ', 'mode' => $mode, 'draft' => $draft, 'saveKey' => planner_uuid(),
@@ -192,6 +202,7 @@ Http::post('/admin/planner/manual/save', function () {
             'executionDate' => 'Дата', 'executionTime' => 'Время', 'shop' => 'Филиал', 'deliveryMethod' => 'Получение',
             'items' => 'Что собрать', 'address' => 'Адрес', 'photos' => 'Фото', 'totalKop' => 'Сумма букета',
             'deliveryKop' => 'Стоимость доставки', 'prepaymentKop' => 'Предоплата', 'comment' => 'Комментарий',
+            'source' => 'Источник заказа', 'courier' => 'Курьер / логист',
         ]);
         if ($changes) {
             $data['changedAt'] = date('Y-m-d H:i:s');
@@ -232,6 +243,7 @@ Http::get('/admin/planner/site/{id}', function (string $id) {
         'customerPhone' => $r['customerPhone'], 'recipientName' => $r['recipientName'], 'recipientPhone' => $r['recipientPhone'],
         'address' => $r['address'], 'total' => planner_money((int) $r['itemsKop']), 'deliveryPrice' => planner_money((int) $r['deliveryKop']), 'prepayment' => planner_money($r['prepaymentKop'] ?? null), 'paid' => (bool) $r['paid'],
         'cardText' => $r['cardText'], 'comment' => $r['comment'], 'sourceText' => '', 'photo' => $r['plannerPhoto'], 'photos' => Planner::referencePhotos($r, 'SITE'),
+        'source' => $r['plannerSource'] ?? '', 'courier' => $r['plannerCourier'] ?? '',
         'readyPhoto' => $r['plannerReadyPhoto'] ?? '', 'unclear' => [],
     ];
     return admin_page('planner-edit', [
@@ -261,6 +273,7 @@ Http::post('/admin/planner/site/save', function () {
         'plannerItems' => $data['items'],
         'plannerPhoto' => $data['photo'],
         'plannerPhotos' => $data['photos'],
+        'plannerSource' => $data['source'], 'plannerCourier' => $data['courier'],
         'customerName' => $data['customerName'], 'customerPhone' => $data['customerPhone'],
         'recipientName' => $data['recipientName'], 'recipientPhone' => $data['recipientPhone'], 'address' => $data['address'],
         'paid' => $data['paid'], 'prepaymentKop' => $data['prepaymentKop'], 'cardText' => $data['cardText'], 'comment' => $data['comment'],
@@ -278,6 +291,7 @@ Http::post('/admin/planner/site/save', function () {
         'deliveryDate' => 'Дата', 'deliverySlot' => 'Время', 'shop' => 'Филиал', 'deliveryMethod' => 'Получение',
         'plannerItems' => 'Что собрать', 'address' => 'Адрес', 'plannerPhotos' => 'Фото', 'itemsKop' => 'Сумма букета',
         'deliveryKop' => 'Стоимость доставки', 'prepaymentKop' => 'Предоплата', 'comment' => 'Комментарий',
+        'plannerSource' => 'Источник заказа', 'plannerCourier' => 'Курьер / логист',
     ]);
     $wasInPlanner = (int) ($old['plannerShopAssigned'] ?? 0) === 1 && $old['status'] !== 'NEW';
     if ($changes && $wasInPlanner) {

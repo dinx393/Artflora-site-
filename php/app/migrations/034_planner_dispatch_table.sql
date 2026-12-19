@@ -1,0 +1,7 @@
+ALTER TABLE orders
+  ADD COLUMN plannerSource VARCHAR(100) NOT NULL DEFAULT '' AFTER plannerItems,
+  ADD COLUMN plannerCourier VARCHAR(100) NOT NULL DEFAULT '' AFTER plannerSource;
+
+ALTER TABLE planner_orders
+  ADD COLUMN source VARCHAR(100) NOT NULL DEFAULT '' AFTER sourceText,
+  ADD COLUMN courier VARCHAR(100) NOT NULL DEFAULT '' AFTER source;

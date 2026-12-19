@@ -83,6 +83,10 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
       </div>
       <label class="field"><span>Адрес</span><input class="input" name="address" value="<?= e($draft['address'] ?? '') ?>"></label>
       <div class="planner-fields-2">
+        <label class="field"><span>Источник заказа</span><input class="input" name="source" value="<?= e($draft['source'] ?? '') ?>" placeholder="Flowwow, Instagram, сайт, телефон…"></label>
+        <label class="field"><span>Курьер / логист</span><input class="input" name="courier" value="<?= e($draft['courier'] ?? '') ?>" placeholder="Сергей, Яндекс, свой курьер…"></label>
+      </div>
+      <div class="planner-fields-2">
         <label class="field"><span>Сумма букета, BYN</span><input class="input" name="total" value="<?= e($draft['total'] ?? '') ?>" inputmode="decimal"></label>
         <label class="field planner-delivery-price"><span>Стоимость доставки, BYN</span><input class="input" name="deliveryPrice" value="<?= e($draft['deliveryPrice'] ?? '') ?>" inputmode="decimal"><small class="planner-delivery-price-hint">Обязательно для доставки, если букет дешевле 170 BYN</small></label>
         <label class="field"><span>Предоплата, BYN</span><input class="input" name="prepayment" value="<?= e($draft['prepayment'] ?? '') ?>" inputmode="decimal" placeholder="Если была предоплата"></label>
@@ -107,6 +111,8 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
         <?php if (($draft['prepayment'] ?? '') !== ''): ?><span><b>Предоплата:</b> <?= e($draft['prepayment']) ?> BYN</span><?php endif ?>
         <?php if (!empty($draft['cardText'])): ?><span><b>Открытка:</b> <?= e($draft['cardText']) ?></span><?php endif ?>
         <?php if (!empty($draft['comment'])): ?><span><b>Комментарий:</b> <?= nl2br(e($draft['comment'])) ?></span><?php endif ?>
+        <?php if (!empty($draft['source'])): ?><span><b>Источник:</b> <?= e($draft['source']) ?></span><?php endif ?>
+        <?php if (!empty($draft['courier'])): ?><span><b>Курьер / логист:</b> <?= e($draft['courier']) ?></span><?php endif ?>
       </section>
       <div class="planner-photo-pair">
         <section class="card planner-ready-photo-card">
