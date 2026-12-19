@@ -11,6 +11,7 @@
 $zmapDelivery = fn (array $delivery) => [
         'shops' => array_map(fn ($s) => ['name' => $s['name'], 'location' => $s['location']], $delivery['shops']),
         'zones' => $delivery['zones'], 'mkadCenter' => $delivery['mkadCenter'], 'mkadRadiusKm' => $delivery['mkadRadiusKm'],
+        'mkadBoundary' => $delivery['mkadBoundary'] ?? [],
         'outsideMkadKop' => $delivery['outsideMkadKop'],
         'limitToDeliveryAreas' => !empty($delivery['limitToDeliveryAreas']),
         'freeFromKop' => $delivery['freeFromKop'], 'outsideColor' => $delivery['outsideColor'] ?? null,

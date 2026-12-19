@@ -29,6 +29,18 @@ test('платные участки задают внешний предел д�
     $cfg['limitToDeliveryAreas'] = false;
     eq(Delivery::quote(['lat' => 53.90, 'lng' => 26.90], 13000, $cfg)['priceKop'], $cfg['outsideMkadKop'], 'ограничение можно выключить в админке');
 });
+test('гибкий контур МКАД определяет, где начинается зона «за МКАД»', function () use ($cfg) {
+    $cfg['limitToDeliveryAreas'] = false;
+    $cfg['mkadBoundary'] = [
+        ['lat' => 53.85, 'lng' => 27.45], ['lat' => 53.95, 'lng' => 27.45],
+        ['lat' => 53.95, 'lng' => 27.65], ['lat' => 53.85, 'lng' => 27.65],
+    ];
+    $inside = Delivery::quote(['lat' => 53.90, 'lng' => 27.60], 13000, $cfg);
+    ok(empty($inside['outside']), 'внутри гибкого контура — городская зона');
+    $outside = Delivery::quote(['lat' => 53.90, 'lng' => 27.70], 13000, $cfg);
+    ok(!empty($outside['outside']), 'снаружи гибкого контура — за МКАД');
+    eq($outside['priceKop'], $cfg['outsideMkadKop']);
+});
 test('рядом с магазином — первая зона, 6 BYN', function () use ($at, $cfg) {
     $q = Delivery::quote($at('Уручье'), 13000, $cfg);
     eq($q['zone'], 1);

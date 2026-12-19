@@ -158,7 +158,11 @@
       var L = window.L;
       var c = cfg.mkadCenter;
       Z.zonesLayer(L, map, cfg).addTo(dyn);
-      L.circle([c.lat, c.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(dyn);
+      if ((cfg.mkadBoundary || []).length >= 3) {
+        L.polygon(cfg.mkadBoundary.map(function (p) { return [p.lat, p.lng]; }), { color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(dyn);
+      } else {
+        L.circle([c.lat, c.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(dyn);
+      }
       var boundary = Z.deliveryBoundary(cfg);
       if (boundary.length) L.polygon(boundary.map(function (p) { return [p.lat, p.lng]; }), {
         color: "#7E1F3C", weight: 2, opacity: 0.7, dashArray: "8 6", fill: false, interactive: false,

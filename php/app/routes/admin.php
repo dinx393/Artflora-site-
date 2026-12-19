@@ -945,6 +945,13 @@ Http::post('/admin/delivery/save', function () {
     }
 
     $center = admin_latlng($d['mkadCenter'] ?? null);
+    $mkadBoundary = [];
+    if (!is_array($d['mkadBoundary'] ?? null) || count($d['mkadBoundary']) > 200) $bad('контур МКАД');
+    if ($d['mkadBoundary']) {
+        if (count($d['mkadBoundary']) < 3) $bad('контур МКАД');
+        $mkadBoundary = array_map('admin_latlng', $d['mkadBoundary']);
+        if (in_array(null, $mkadBoundary, true)) $bad('контур МКАД');
+    }
     $num = fn ($k, $min, $max) => admin_is_num($d[$k] ?? null) && $d[$k] >= $min && $d[$k] <= $max;
     if (!$center || !$num('mkadRadiusKm', 0.001, 50) || !admin_is_int($d['outsideMkadKop'] ?? null, 0) || !is_bool($d['limitToDeliveryAreas'] ?? null) || !admin_is_int($d['freeFromKop'] ?? null, 0)
         || !$num('pickupDiscountPct', 0, 50) || (isset($d['outsideColor']) && !admin_hex($d['outsideColor']))) $bad('доставка');
@@ -961,7 +968,7 @@ Http::post('/admin/delivery/save', function () {
     if (count(array_unique(array_column($districts, 'name'))) !== count($districts)) admin_fail('Проверьте районы: два с одинаковым названием');
 
     $cfg = [
-        'shops' => $shops, 'zones' => $zones, 'areas' => $areas, 'mkadCenter' => $center, 'mkadRadiusKm' => $d['mkadRadiusKm'],
+        'shops' => $shops, 'zones' => $zones, 'areas' => $areas, 'mkadCenter' => $center, 'mkadRadiusKm' => $d['mkadRadiusKm'], 'mkadBoundary' => $mkadBoundary,
         'outsideMkadKop' => $d['outsideMkadKop'], 'freeFromKop' => $d['freeFromKop'], 'pickupDiscountPct' => $d['pickupDiscountPct'],
         'limitToDeliveryAreas' => $d['limitToDeliveryAreas'],
     ];
