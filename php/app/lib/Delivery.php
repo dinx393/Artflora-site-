@@ -120,7 +120,11 @@ final class Delivery
             ];
         }
         $fromCenter = self::distanceKm($point, $cfg['mkadCenter']);
-        $outside = (int) max(0, ceil($fromCenter - $cfg['mkadRadiusKm']));
+        $customMkad = count($cfg['mkadBoundary'] ?? []) >= 3;
+        $isOutside = $customMkad
+            ? !self::insidePolygon($point, $cfg['mkadBoundary'])
+            : $fromCenter > $cfg['mkadRadiusKm'];
+        $outside = $isOutside ? (int) max(1, ceil($fromCenter - $cfg['mkadRadiusKm'])) : 0;
         $boundary = self::deliveryBoundary($cfg);
         if ($outside > 0 && $boundary && !self::insidePolygon($point, $boundary)) {
             return ['ok' => false, 'reason' => 'too-far', 'km' => round($km, 1)];

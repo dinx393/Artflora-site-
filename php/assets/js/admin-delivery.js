@@ -23,6 +23,7 @@
     districts: data.districts,
     selected: null,
     selectedArea: null,
+    editingMkad: false,
     draft: null,
     msg: null,
     dirty: false,
@@ -45,6 +46,17 @@
   }
   function withCfg(p) {
     return Object.assign({}, state.cfg, p);
+  }
+  function circlePoints(center, radius) {
+    var points = [];
+    for (var i = 0; i < 24; i++) {
+      var angle = (i * 15 * Math.PI) / 180;
+      points.push(round({
+        lat: center.lat + (radius / 111) * Math.cos(angle),
+        lng: center.lng + (radius / (111 * Math.cos((center.lat * Math.PI) / 180))) * Math.sin(angle),
+      }));
+    }
+    return points;
   }
   function setZone(i, p) {
     changeCfg(withCfg({ zones: state.cfg.zones.map(function (z, j) { return j === i ? Object.assign({}, z, p) : z; }) }));
@@ -161,6 +173,15 @@
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Бесплатно от, BYN</span>' + money(on, "free-from", cfg.freeFromKop, function (k) { changeCfg(withCfg({ freeFromKop: k })); }) + "</label>";
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Скидка за самовывоз, %</span>' + num(on, "pickup", cfg.pickupDiscountPct, 1, 70, function (n) { changeCfg(withCfg({ pickupDiscountPct: n })); }) + "</label>";
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Радиус МКАД, км</span>' + num(on, "mkad", cfg.mkadRadiusKm, 0.1, 70, function (n) { changeCfg(withCfg({ mkadRadiusKm: n })); }) + "</label>";
+    h += '<span class="small muted">Если контур круглый, радиус можно указать числом или потянуть белую точку на карте.</span>';
+    h += '<button type="button" class="btn btn-outline" style="align-self:flex-start"' + on("click", function () {
+      var next = cfg;
+      if (!(cfg.mkadBoundary || []).length) next = withCfg({ mkadBoundary: circlePoints(cfg.mkadCenter, cfg.mkadRadiusKm) });
+      state.editingMkad = !state.editingMkad;
+      changeCfg(next);
+    }) + '>' + (state.editingMkad ? "Готово" : "Изменить форму границы МКАД") + '</button>';
+    if ((cfg.mkadBoundary || []).length) h += '<button type="button" class="btn-ghost small" style="align-self:flex-start"' + on("click", function () { state.editingMkad = false; changeCfg(withCfg({ mkadBoundary: [] })); }) + '>Вернуть ровный круг</button>';
+    if (state.editingMkad) h += '<span class="small muted">Тяните белые точки. Полупрозрачные точки между ними добавляют новые изгибы; двойной клик удаляет точку.</span>';
     h += "</div></div>";
 
     // Свои участки
@@ -326,7 +347,39 @@
     var g = marks;
     g.clearLayers();
     // МКАД — пунктиром
-    L.circle([cfg.mkadCenter.lat, cfg.mkadCenter.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(g);
+    var mkadPoints = (cfg.mkadBoundary || []).length >= 3 ? cfg.mkadBoundary.map(round) : [];
+    var mkadCircle = null;
+    var mkadPoly = null;
+    if (mkadPoints.length) mkadPoly = L.polygon(mkadPoints.map(function (p) { return [p.lat, p.lng]; }), { color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(g);
+    else mkadCircle = L.circle([cfg.mkadCenter.lat, cfg.mkadCenter.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(g);
+    var center = cfg.mkadCenter;
+    if (!mkadPoints.length) {
+      var handleLng = center.lng + cfg.mkadRadiusKm / (111 * Math.cos((center.lat * Math.PI) / 180));
+      var radiusHandle = L.marker([center.lat, handleLng], { icon: L.divIcon({ className: "map-vertex", iconSize: [16, 16], iconAnchor: [8, 8] }), draggable: true, zIndexOffset: 1350, title: "Тяните, чтобы изменить радиус МКАД" }).addTo(g);
+      radiusHandle.bindTooltip("Радиус МКАД: " + cfg.mkadRadiusKm.toLocaleString("ru-RU") + " км", { direction: "top" });
+      radiusHandle.on("drag", function () {
+        var km = Math.max(0.1, Math.min(50, Z.distanceKm(center, round(radiusHandle.getLatLng()))));
+        mkadCircle.setRadius(km * 1000);
+        radiusHandle.setTooltipContent("Радиус МКАД: " + (Math.round(km * 10) / 10).toLocaleString("ru-RU") + " км");
+      });
+      radiusHandle.on("dragend", function () {
+        var km = Math.max(0.1, Math.min(50, Z.distanceKm(center, round(radiusHandle.getLatLng()))));
+        changeCfg(withCfg({ mkadRadiusKm: Math.round(km * 10) / 10 }));
+      });
+    } else if (state.editingMkad) {
+      function commitMkad(next) { changeCfg(withCfg({ mkadBoundary: next })); }
+      mkadPoints.forEach(function (p, k) {
+        var v = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "map-vertex", iconSize: [14, 14], iconAnchor: [7, 7] }), draggable: true, zIndexOffset: 1350, title: "Тяните точку. Двойной клик — убрать" }).addTo(g);
+        v.on("drag", function () { mkadPoints[k] = round(v.getLatLng()); mkadPoly.setLatLngs(mkadPoints.map(function (q) { return [q.lat, q.lng]; })); });
+        v.on("dragend", function () { commitMkad(mkadPoints); });
+        v.on("dblclick", function () { if (mkadPoints.length > 3) commitMkad(mkadPoints.filter(function (_, j) { return j !== k; })); });
+      });
+      mkadPoints.forEach(function (p, k) {
+        var n = mkadPoints[(k + 1) % mkadPoints.length];
+        var mid = L.marker([(p.lat + n.lat) / 2, (p.lng + n.lng) / 2], { icon: L.divIcon({ className: "map-vertex mid", iconSize: [12, 12], iconAnchor: [6, 6] }), draggable: true, zIndexOffset: 1300, title: "Потяните, чтобы добавить точку" }).addTo(g);
+        mid.on("dragend", function () { commitMkad(mkadPoints.slice(0, k + 1).concat([round(mid.getLatLng())], mkadPoints.slice(k + 1))); });
+      });
+    }
     var boundary = Z.deliveryBoundary(cfg);
     if (boundary.length) L.polygon(boundary.map(function (p) { return [p.lat, p.lng]; }), {
       color: "#7E1F3C", weight: 2, opacity: 0.7, dashArray: "8 6", fill: false, interactive: false,

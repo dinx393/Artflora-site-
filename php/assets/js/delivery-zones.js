@@ -87,7 +87,10 @@
       if (areaFar) tag = { name: area.name, color: cfg.shopOrder.farAreaColor, farSide: true };
       return { ok: true, km: Math.round(km * 10) / 10, zone: 0, outsideMkadKm: 0, priceKop: area.priceKop + (areaFar ? area.farExtraKop : 0), area: tag };
     }
-    var outside = Math.max(0, Math.ceil(distanceKm(point, cfg.mkadCenter) - cfg.mkadRadiusKm));
+    var fromCenter = distanceKm(point, cfg.mkadCenter);
+    var customMkad = (cfg.mkadBoundary || []).length >= 3;
+    var isOutside = customMkad ? !insidePolygon(point, cfg.mkadBoundary) : fromCenter > cfg.mkadRadiusKm;
+    var outside = isOutside ? Math.max(1, Math.ceil(fromCenter - cfg.mkadRadiusKm)) : 0;
     var boundary = deliveryBoundary(cfg);
     if (outside > 0 && boundary.length && !insidePolygon(point, boundary)) return { ok: false, km: Math.round(km * 10) / 10 };
     var last = cfg.zones.length - 1;
