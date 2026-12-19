@@ -161,6 +161,7 @@
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Бесплатно от, BYN</span>' + money(on, "free-from", cfg.freeFromKop, function (k) { changeCfg(withCfg({ freeFromKop: k })); }) + "</label>";
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Скидка за самовывоз, %</span>' + num(on, "pickup", cfg.pickupDiscountPct, 1, 70, function (n) { changeCfg(withCfg({ pickupDiscountPct: n })); }) + "</label>";
     h += '<label class="sum-row" style="justify-content: flex-start; gap: 12px"><span>Радиус МКАД, км</span>' + num(on, "mkad", cfg.mkadRadiusKm, 0.1, 70, function (n) { changeCfg(withCfg({ mkadRadiusKm: n })); }) + "</label>";
+    h += '<span class="small muted">Радиус можно указать числом или потянуть белую точку на маленьком пунктирном круге МКАД.</span>';
     h += "</div></div>";
 
     // Свои участки
@@ -326,7 +327,23 @@
     var g = marks;
     g.clearLayers();
     // МКАД — пунктиром
-    L.circle([cfg.mkadCenter.lat, cfg.mkadCenter.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(g);
+    var mkadCircle = L.circle([cfg.mkadCenter.lat, cfg.mkadCenter.lng], { radius: cfg.mkadRadiusKm * 1000, color: "#7E1F3C", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(g);
+    var center = cfg.mkadCenter;
+    var handleLng = center.lng + cfg.mkadRadiusKm / (111 * Math.cos((center.lat * Math.PI) / 180));
+    var radiusHandle = L.marker([center.lat, handleLng], {
+      icon: L.divIcon({ className: "map-vertex", iconSize: [16, 16], iconAnchor: [8, 8] }),
+      draggable: true, zIndexOffset: 1350, title: "Тяните, чтобы изменить радиус МКАД",
+    }).addTo(g);
+    radiusHandle.bindTooltip("Радиус МКАД: " + cfg.mkadRadiusKm.toLocaleString("ru-RU") + " км", { direction: "top" });
+    radiusHandle.on("drag", function () {
+      var km = Math.max(0.1, Math.min(50, Z.distanceKm(center, round(radiusHandle.getLatLng()))));
+      mkadCircle.setRadius(km * 1000);
+      radiusHandle.setTooltipContent("Радиус МКАД: " + (Math.round(km * 10) / 10).toLocaleString("ru-RU") + " км");
+    });
+    radiusHandle.on("dragend", function () {
+      var km = Math.max(0.1, Math.min(50, Z.distanceKm(center, round(radiusHandle.getLatLng()))));
+      changeCfg(withCfg({ mkadRadiusKm: Math.round(km * 10) / 10 }));
+    });
     var boundary = Z.deliveryBoundary(cfg);
     if (boundary.length) L.polygon(boundary.map(function (p) { return [p.lat, p.lng]; }), {
       color: "#7E1F3C", weight: 2, opacity: 0.7, dashArray: "8 6", fill: false, interactive: false,
