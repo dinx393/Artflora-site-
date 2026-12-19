@@ -83,7 +83,7 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
       </div>
       <label class="field"><span>Адрес</span><input class="input" name="address" value="<?= e($draft['address'] ?? '') ?>"></label>
       <div class="planner-fields-2">
-        <label class="field"><span>Источник заказа</span><input class="input" name="source" value="<?= e($draft['source'] ?? '') ?>" placeholder="Flowwow, Instagram, сайт, телефон…"></label>
+        <label class="field"><span>Источник заказа</span><input class="input" name="source" value="<?= e($draft['source'] ?? '') ?>" placeholder="Flowwow, Instagram, сайт, телефон…" <?= Planner::isShop() ? 'readonly' : '' ?>></label>
         <label class="field"><span>Курьер / логист</span><input class="input" name="courier" value="<?= e($draft['courier'] ?? '') ?>" placeholder="Сергей, Яндекс, свой курьер…"></label>
       </div>
       <div class="planner-fields-2">

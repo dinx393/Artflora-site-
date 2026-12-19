@@ -138,7 +138,7 @@ Http::get('/admin/planner/new', function () {
         'executionDate' => '', 'executionTime' => '', 'shop' => Planner::shopScope(), 'deliveryMethod' => '', 'items' => '',
         'customerName' => '', 'customerPhone' => '', 'recipientName' => '', 'recipientPhone' => '', 'address' => '',
         'total' => '', 'deliveryPrice' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => '',
-        'source' => '', 'courier' => '', 'photo' => '', 'photos' => [], 'readyPhoto' => '', 'unclear' => [],
+        'source' => Planner::isShop() ? 'Заказ магазина' : '', 'courier' => '', 'photo' => '', 'photos' => [], 'readyPhoto' => '', 'unclear' => [],
     ];
     return admin_page('planner-edit', [
         'title' => 'Новый заказ', 'mode' => $mode, 'draft' => $draft, 'saveKey' => planner_uuid(),
@@ -166,6 +166,7 @@ Http::post('/admin/planner/manual/save', function () {
     $data = planner_post_data();
     if (Planner::isShop()) {
         $data['shop'] = Planner::shopScope();
+        $data['source'] = 'Заказ магазина';
         if ($data['shop'] === '') Http::abort(403);
         if (!$data['executionDate']) Http::abort(400, 'Магазину нужно указать дату исполнения заказа.');
         if ($data['deliveryMethod'] === 'DELIVERY' && $data['totalKop'] === null) Http::abort(400, 'Для доставки укажите сумму букета.');
