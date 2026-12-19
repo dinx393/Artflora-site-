@@ -73,28 +73,66 @@
   });
 
   var file = document.getElementById("planner-photo-file");
-  var value = document.getElementById("planner-photo-value");
+  var value = document.getElementById("planner-photos-value");
   var preview = document.getElementById("planner-photo-preview");
-  var remove = document.getElementById("planner-photo-remove");
   var msg = document.getElementById("planner-photo-msg");
   var autoNote = document.getElementById("planner-auto-photo-note");
+  function photoList() {
+    try { var list = JSON.parse(value && value.value || "[]"); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+  }
+  function escapeAttr(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function renderPhotos() {
+    if (!value || !preview) return;
+    var list = photoList(); value.value = JSON.stringify(list);
+    if (!list.length) {
+      var auto = preview.dataset.autoPhoto || "";
+      preview.innerHTML = auto ? '<span class="planner-reference-photo"><a href="' + escapeAttr(auto) + '" target="_blank"><img src="' + escapeAttr(auto) + '" alt="Фото товара"></a></span>' : '<span class="planner-reference-empty">Фото не добавлено</span>';
+      if (autoNote) autoNote.textContent = auto ? "Автоматически показано фото товара с сайта." : "";
+      return;
+    }
+    preview.innerHTML = list.map(function (path, index) {
+      return '<span class="planner-reference-photo"><a href="' + escapeAttr(path) + '" target="_blank"><img src="' + escapeAttr(path) + '" alt="Фото, что собираем"></a><button type="button" data-photo-index="' + index + '" aria-label="Удалить фото">×</button></span>';
+    }).join("");
+    if (autoNote) autoNote.textContent = "Добавлены отдельные референсы.";
+  }
+  if (preview) preview.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-photo-index]");
+    if (!button || !value) return;
+    var list = photoList(); list.splice(Number(button.dataset.photoIndex), 1); value.value = JSON.stringify(list); renderPhotos();
+    msg.textContent = "Фото удалено. Нажмите «Сохранить заказ».";
+  });
   if (file) file.addEventListener("change", function () {
-    if (!file.files || !file.files[0]) return;
-    msg.textContent = "Загружаем…";
-    ArtfloraAdmin.upload("/admin/planner/upload", file.files[0]).then(function (r) {
-      if (!r.ok) throw new Error(r.error || "Не удалось загрузить фото");
-      value.value = r.path;
-      preview.innerHTML = '<a href="' + r.path + '" target="_blank"><img src="' + r.path + '" alt="Фото, что собираем"></a>';
-      remove.hidden = false; msg.textContent = "Фото загружено. Нажмите «Сохранить заказ».";
-      if (autoNote) autoNote.textContent = "Сейчас используется загруженный референс.";
+    if (!file.files || !file.files.length) return;
+    var files = Array.prototype.slice.call(file.files, 0, Math.max(0, 10 - photoList().length));
+    if (!files.length) { msg.textContent = "Можно добавить не больше 10 фотографий."; return; }
+    msg.style.color = ""; msg.textContent = "Загружаем фотографии…";
+    Promise.all(files.map(function (photo) { return ArtfloraAdmin.upload("/admin/planner/upload", photo); })).then(function (results) {
+      var list = photoList();
+      results.forEach(function (r) { if (!r.ok) throw new Error(r.error || "Не удалось загрузить фото"); list.push(r.path); });
+      value.value = JSON.stringify(list.slice(0, 10)); renderPhotos();
+      msg.textContent = "Фотографии загружены. Нажмите «Сохранить заказ».";
     }).catch(function (e) { msg.textContent = e.message; msg.style.color = "var(--danger)"; });
+    file.value = "";
   });
-  if (remove) remove.addEventListener("click", function () {
-    value.value = "";
-    preview.innerHTML = "<span>Загруженное фото удалено. После сохранения будет показано фото товара, если оно есть.</span>";
-    remove.hidden = true; msg.textContent = "Нажмите «Сохранить заказ».";
-    if (autoNote) autoNote.textContent = "После сохранения снова будет использоваться фото товара с сайта.";
-  });
+
+  var method = form && form.elements.deliveryMethod;
+  var bouquetTotal = form && form.elements.total;
+  var deliveryPrice = form && form.elements.deliveryPrice;
+  var deliveryField = deliveryPrice && deliveryPrice.closest(".planner-delivery-price");
+  function syncDeliveryRequired() {
+    if (!deliveryPrice) return;
+    var sum = parseFloat(String(bouquetTotal && bouquetTotal.value || "").replace(",", "."));
+    var shopDelivery = form && form.dataset.shopForm === "1" && method && method.value === "DELIVERY";
+    if (bouquetTotal) bouquetTotal.required = !!shopDelivery;
+    var required = method && method.value === "DELIVERY" && !isNaN(sum) && sum < 170;
+    deliveryPrice.required = required;
+    if (deliveryField) deliveryField.classList.toggle("is-required", required);
+  }
+  if (method) method.addEventListener("change", syncDeliveryRequired);
+  if (bouquetTotal) bouquetTotal.addEventListener("input", syncDeliveryRequired);
+  syncDeliveryRequired();
 
   var ready = document.getElementById("planner-ready-photo");
   if (ready) {

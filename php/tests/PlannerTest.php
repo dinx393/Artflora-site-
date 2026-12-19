@@ -37,6 +37,13 @@ test('пустой состав допустим и не требует уточ
     ok(!in_array('items', $r['unclear'], true));
 });
 
+test('распознаёт отдельно сумму заказа и предоплату', function () {
+    $r = Planner::parseText('Завтра, Уручье, доставка. Сумма 150 BYN. Предоплата 50 BYN', new DateTimeImmutable('2026-12-18'));
+
+    eq($r['total'], '150');
+    eq($r['prepayment'], '50');
+});
+
 test('использует утверждённые статусы в заданном порядке', function () {
     eq(Planner::STATUS, [
         'CONFIRMED' => 'Передан филиалу',

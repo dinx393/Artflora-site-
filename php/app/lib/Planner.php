@@ -27,6 +27,21 @@ final class Planner
         return !self::isShop();
     }
 
+    public static function canCreate(): bool
+    {
+        return self::isShop() || self::canEdit();
+    }
+
+    public static function referencePhotos(array $row, string $type): array
+    {
+        $json = $type === 'SITE' ? ($row['plannerPhotos'] ?? null) : ($row['photos'] ?? null);
+        $legacy = (string) ($type === 'SITE' ? ($row['plannerPhoto'] ?? '') : ($row['photo'] ?? ''));
+        $photos = Db::fromJson($json, []);
+        if (!is_array($photos)) $photos = [];
+        if (!$photos && $legacy !== '') $photos[] = $legacy;
+        return array_values(array_unique(array_filter($photos, fn ($p) => is_string($p) && $p !== '')));
+    }
+
     public static function validShop(string $shop): bool
     {
         return in_array($shop, array_column(Settings::get('delivery')['shops'], 'code'), true);
@@ -79,11 +94,12 @@ final class Planner
     {
         $items = trim((string) ($o['plannerItems'] ?? '')) ?: self::siteItems((int) $o['id']);
         $autoPhoto = self::siteProductPhoto((int) $o['id']);
+        $photos = self::referencePhotos($o, 'SITE');
         return [
             'type' => 'SITE', 'id' => (int) $o['id'], 'number' => (string) $o['number'], 'status' => $o['status'],
             'date' => $o['deliveryDate'], 'time' => $o['deliverySlot'], 'shop' => $o['shop'], 'method' => $o['deliveryMethod'],
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
-            'photo' => $o['plannerPhoto'] ?: $autoPhoto, 'customPhoto' => (string) $o['plannerPhoto'],
+            'photo' => ($photos[0] ?? '') ?: $autoPhoto, 'photos' => $photos ?: ($autoPhoto ? [$autoPhoto] : []), 'customPhoto' => (string) ($photos[0] ?? ''),
             'changedAt' => $o['plannerChangedAt'], 'needsClarification' => false,
             'acceptedAt' => $o['shopAcceptedAt'] ?? null,
             'href' => '/admin/planner/site/' . $o['id'], 'siteOrderId' => (int) $o['id'],
@@ -93,11 +109,12 @@ final class Planner
     private static function manualCard(array $o): array
     {
         $items = $o['items'] === 'Что собрать — уточнить' ? '' : $o['items'];
+        $photos = self::referencePhotos($o, 'MANUAL');
         return [
             'type' => 'MANUAL', 'id' => (int) $o['id'], 'number' => 'Р-' . $o['number'], 'status' => $o['status'],
             'date' => $o['executionDate'], 'time' => $o['executionTime'], 'shop' => $o['shop'], 'method' => $o['deliveryMethod'],
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
-            'photo' => (string) $o['photo'], 'customPhoto' => (string) $o['photo'], 'changedAt' => $o['changedAt'],
+            'photo' => (string) ($photos[0] ?? ''), 'photos' => $photos, 'customPhoto' => (string) ($photos[0] ?? ''), 'changedAt' => $o['changedAt'],
             'acceptedAt' => $o['shopAcceptedAt'] ?? null,
             'needsClarification' => !$o['executionDate'] || !$o['shop'], 'href' => '/admin/planner/manual/' . $o['id'], 'siteOrderId' => null,
         ];
@@ -172,7 +189,7 @@ final class Planner
         $low = mb_strtolower($text);
         $out = ['executionDate' => '', 'executionTime' => '', 'shop' => '', 'deliveryMethod' => '', 'items' => '',
             'customerName' => '', 'customerPhone' => '', 'recipientName' => '', 'recipientPhone' => '', 'address' => '',
-            'total' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => $text, 'unclear' => []];
+            'total' => '', 'prepayment' => '', 'paid' => false, 'cardText' => '', 'comment' => '', 'sourceText' => $text, 'unclear' => []];
 
         if (preg_match('/\bсегодня\b/u', $low)) $out['executionDate'] = $now->format('Y-m-d');
         elseif (preg_match('/\bзавтра\b/u', $low)) $out['executionDate'] = $now->modify('+1 day')->format('Y-m-d');
@@ -205,6 +222,7 @@ final class Planner
             $out['address'] = trim($m[1]);
         }
         if (preg_match('/(?:сумма|итого|стоимость)\s*[:\-]?\s*(\d+(?:[.,]\d{1,2})?)/ui', $text, $m)) $out['total'] = str_replace(',', '.', $m[1]);
+        if (preg_match('/(?:предоплата|аванс)\s*[:\-]?\s*(\d+(?:[.,]\d{1,2})?)/ui', $text, $m)) $out['prepayment'] = str_replace(',', '.', $m[1]);
         if (preg_match('/(?:открытка|текст открытки)\s*[:\-]\s*([^\n]+)/ui', $text, $m)) $out['cardText'] = trim($m[1]);
 
         // Telegram-сообщения часто приходят одной строкой. Делим её на смысловые

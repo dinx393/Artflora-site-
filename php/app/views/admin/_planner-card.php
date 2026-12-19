@@ -15,6 +15,7 @@
       <a href="<?= e($card['href']) ?>"><strong><?= e(admin_order_status_label($card['status'], $card['shop'])) ?></strong><span>№<?= e($card['number']) ?></span></a>
       <?php if ($card['changedAt']): ?><span class="planner-changed">Изменён</span><?php endif ?>
     </div>
+    <?php if (!Planner::isShop()): ?><div class="planner-acceptance-state <?= empty($card['acceptedAt']) ? 'waiting' : 'accepted' ?>"><?= empty($card['acceptedAt']) ? 'Магазин ещё не принял' : 'Принят магазином' ?></div><?php endif ?>
     <a href="<?= e($card['href']) ?>" class="planner-card-main">
       <b><?= e($dateLabel) ?><?= $card['time'] ? ', ' . e($card['time']) : '' ?></b>
       <span class="planner-items"><?= $card['items'] !== '' ? nl2br(e($card['items'])) : 'Стандартный заказ' ?></span>
