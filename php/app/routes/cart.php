@@ -41,7 +41,8 @@ Http::post('/api/cart', function () {
     $method = $raw['method'] ?? 'DELIVERY';
     if ($cart === null || !in_array($method, ['DELIVERY', 'PICKUP'], true)) Http::json(['error' => 'bad-request'], 400);
     $place = $method === 'DELIVERY' ? Checkout::parsePlace($raw['place'] ?? null, $raw['district'] ?? '') : null;
-    $t = Checkout::totals($cart, $method, $place);
+    $date = is_string($raw['date'] ?? null) ? $raw['date'] : null;
+    $t = Checkout::totals($cart, $method, $place, $date);
     if ($t['quote']) {
         $t['quote']['shopName'] = $t['quote']['shop']['name'] ?? null;
         unset($t['quote']['shop']); // браузеру координаты магазина не нужны

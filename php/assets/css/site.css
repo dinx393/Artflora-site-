@@ -19,6 +19,10 @@
   --river: 20px; /* одинаковые промежутки между блоками */
 }
 
+.ribbon-delivery { white-space: normal; text-align: center; line-height: 1.35; }
+.ribbon-delivery a { display: block; color: inherit; font-weight: 800; }
+.ribbon-delivery a:hover { text-decoration: underline; }
+  .ribbon .wrap > span { padding: 5px 0; line-height: 1.25; }
 * { box-sizing: border-box; }
 /* Сайт всегда светлый. Без этого iPhone в тёмной теме рисует внизу тёмную «стеклянную»
    панель Safari и затемняет букеты под ней (на телефоне со светлой темой всё нормально). */

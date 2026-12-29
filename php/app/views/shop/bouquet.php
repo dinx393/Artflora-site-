@@ -192,7 +192,7 @@ $link = fn (array $x) => '/bouquet/' . rawurlencode($x['slug']);
           <?php endforeach ?>
         </select>
         <div class="small muted" data-delivery-shop hidden></div>
-        <div class="small muted">Возим по Минску и за МКАД. Бесплатно от <?= e(Money::format($delivery['freeFromKop'])) ?>. Привезём <?= e(Text::fromHours($shop['leadHours'])) ?>.</div>
+        <div class="small muted">По Минску бесплатно от <?= e(Money::format($delivery['freeFromKop'])) ?>, кроме дат с праздничным тарифом. Привезём <?= e(Text::fromHours($shop['leadHours'])) ?>.</div>
       </div>
 
       <div class="acc">

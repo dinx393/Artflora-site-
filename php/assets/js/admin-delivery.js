@@ -8,6 +8,11 @@
   var data = U.json("admin-data");
   var stamp = data.stamp; // отпечаток данных: сервер не даст молча затереть правки с другого устройства
 
+  document.querySelectorAll('#days input[type="number"][name$="Sum"]').forEach(function (input) {
+    input.addEventListener("input", function () {
+      input.closest("label").querySelector("input[type=radio]").checked = true;
+    });
+  });
   // ---------- расчёт: assets/js/delivery-zones.js ----------
   var Z = window.DeliveryZones;
   var OUTSIDE_COLOR = Z.OUTSIDE_COLOR;

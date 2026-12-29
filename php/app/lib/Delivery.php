@@ -115,7 +115,7 @@ final class Delivery
             $kop = (int) $area['priceKop'] + ($far ? (int) $area['farExtraKop'] : 0);
             return [
                 'ok' => true, 'shop' => $shop, 'km' => round($km, 1), 'zone' => 0, 'outsideMkadKm' => 0,
-                'baseKop' => $kop, 'priceKop' => $kop, 'free' => false, 'leftToFreeKop' => 0,
+                ...self::outsidePrice($kop, $subtotalKop, $cfg),
                 'area' => $tag + ($far ? ['farSide' => true] : []),
             ];
         }
@@ -137,7 +137,7 @@ final class Delivery
         }
         if ($zoneIdx === -1 || $outside > 0) $zoneIdx = $last;
 
-        if ($outside > 0) return self::outsideQuote($shop, round($km, 1), $outside, $cfg, self::farSide($point, $km, $cfg));
+        if ($outside > 0) return self::outsideQuote($subtotalKop, $shop, round($km, 1), $outside, $cfg, self::farSide($point, $km, $cfg));
         $zone = $cfg['zones'][$zoneIdx];
         $baseKop = (int) $zone['priceKop'];
         // Для букета «только из одного филиала» дальний конец города — отдельная красная зона.
@@ -151,14 +151,24 @@ final class Delivery
         ];
     }
 
-    // За МКАД — одна цена, без бесплатной доставки. outsideMkadKm — сколько км за МКАД (для флориста), на цену не влияет.
+    // За МКАД — отдельный тариф. outsideMkadKm — сколько км за МКАД (для флориста), на цену не влияет.
     // farSide — заказ оформлен в филиале (fromShop), а точка ближе к другому филиалу: дороже на outsideExtraKop.
-    private static function outsideQuote(?array $shop, ?float $km, int $outsideKm, array $cfg, bool $farSide = false): array
+    private static function outsidePrice(int $kop, int $subtotalKop, array $cfg): array
+    {
+        $threshold = $cfg['outsideFreeKop'] ?? null;
+        $free = $threshold !== null && $subtotalKop >= $threshold;
+        return [
+            'baseKop' => $kop, 'priceKop' => $free ? 0 : $kop, 'free' => $free,
+            'freeEligible' => $threshold !== null, 'leftToFreeKop' => $threshold === null ? 0 : max(0, $threshold - $subtotalKop),
+        ];
+    }
+
+    private static function outsideQuote(int $subtotalKop, ?array $shop, ?float $km, int $outsideKm, array $cfg, bool $farSide = false): array
     {
         $kop = (int) $cfg['outsideMkadKop'] + ($farSide ? (int) $cfg['shopOrder']['outsideExtraKop'] : 0);
         return [
             'ok' => true, 'shop' => $shop, 'km' => $km, 'zone' => count($cfg['zones']), 'outsideMkadKm' => $outsideKm, 'outside' => true,
-            'baseKop' => $kop, 'priceKop' => $kop, 'free' => false, 'leftToFreeKop' => 0, 'farSide' => $farSide,
+            ...self::outsidePrice($kop, $subtotalKop, $cfg), 'farSide' => $farSide,
         ];
     }
 
@@ -190,7 +200,7 @@ final class Delivery
         $last = array_pop($zones);
         $zones = array_values(array_filter($zones, fn ($z) => $z['maxKm'] < $o['farFromKm']));
         $zones[] = ['maxKm' => $o['farFromKm']] + $last;
-        $zones[] = ['maxKm' => 999, 'priceKop' => $o['farKop'], 'color' => $o['farColor'], 'noFree' => true];
+        $zones[] = ['maxKm' => 999, 'priceKop' => $o['farKop'], 'color' => $o['farColor'], 'noFree' => empty($cfg['insideOverride'])];
         $areas = [];
         foreach ($cfg['areas'] ?? [] as $a) {
             if (empty($a['noDelivery']) && count($a['points']) >= 3) {
@@ -229,7 +239,7 @@ final class Delivery
                 ];
             case 'outside':
                 // far — кнопка «За МКАД со стороны другого филиала» на карте «из филиала»
-                return self::outsideQuote(null, null, 0, $cfg, !empty($place['far']) && isset($cfg['otherShops']));
+                return self::outsideQuote($subtotalKop, null, null, 0, $cfg, !empty($place['far']) && isset($cfg['otherShops']));
             case 'area':
                 foreach ($cfg['areas'] ?? [] as $a) {
                     if ($a['name'] !== $place['name'] || count($a['points']) < 3) continue;
@@ -239,7 +249,7 @@ final class Delivery
                     $kop = (int) $a['priceKop'] + ($farSide ? (int) $a['farExtraKop'] : 0);
                     return [
                         'ok' => true, 'shop' => null, 'km' => null, 'zone' => 0, 'outsideMkadKm' => 0,
-                        'baseKop' => $kop, 'priceKop' => $kop, 'free' => false, 'leftToFreeKop' => 0, 'area' => $tag + ($farSide ? ['farSide' => true] : []),
+                        ...self::outsidePrice($kop, $subtotalKop, $cfg), 'area' => $tag + ($farSide ? ['farSide' => true] : []),
                     ];
                 }
                 return $far;

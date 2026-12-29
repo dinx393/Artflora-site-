@@ -10,9 +10,23 @@ $payments = [
     ['code' => 'SHOP', 'title' => 'В магазине', 'note' => 'При получении, картой или наличными', 'show' => 'pickup'],
 ];
 $byn = fn (int $kop) => e(preg_replace('/ BYN$/', '', Money::format($kop))) . '<small class="cur">BYN</small>';
+$today = Slots::minskNow()['date'];
+$days = DeliveryDays::rules();
+$rates = [];
+$notes = [];
+foreach ($days as $date => $rule) {
+    if ($date < $today || $date > Slots::addDays($today, 90)) continue;
+    $notes[$date] = DeliveryDays::note($date, $rule);
+    if (!$notes[$date] && empty($rule['prices'])) continue;
+    foreach (['', ...array_keys($variants)] as $code) {
+        $rates[$date][$code] = DeliveryDays::mapPrices($delivery, $rule, $code);
+    }
+}
 $config = [
     'shops' => $shops, 'pickupPct' => $pickupPct, 'freeFromKop' => $freeFromKop, 'districts' => $districts, 'leadHours' => $leadHours,
-    'today' => Slots::minskNow()['date'], 'slots' => Slots::ALL, 'sundayFrom' => Slots::SUNDAY_FROM, 'holidayClosedSlots' => Settings::get('season')['holidayClosedSlots'] ?? [], 'holidayNote31' => '31 декабря доставка платная: праздничный день, высокая загрузка и тарифы курьеров.', 'zones' => $delivery['zones'],
+    'today' => $today, 'zones' => $delivery['zones'],
+    'calendar' => ['DELIVERY' => Slots::calendar($today, $days, false), 'PICKUP' => Slots::calendar($today, $days, true)],
+    'notes' => $notes,
     // зоны карты «доставка только из этого филиала» (букеты «Только из Уручья»)
     'variantZones' => (object) array_map(fn ($v) => $v['zones'], $variants),
     'addons' => array_map(fn ($a) => ['id' => $a['id'], 'code' => $a['code'], 'name' => $a['name'], 'priceKop' => $a['priceKop']], $addons ?? []),
@@ -101,7 +115,7 @@ $config = [
               Найдите своё место на карте и нажмите на него, или нажмите кнопку зоны нужного цвета.
               Не нашли? Отметьте «Не знаю адрес» выше или напишите нам.
             </span>
-            <?= View::render('partials/zones-map', ['delivery' => $delivery, 'variants' => $variants, 'districts' => $districts, 'open' => true, 'pick' => true]) ?>
+            <?= View::render('partials/zones-map', ['delivery' => $delivery, 'variants' => $variants, 'districts' => $districts, 'open' => true, 'pick' => true, 'rates' => $rates]) ?>
           </div>
           <div class="zone" data-co-zone hidden>
             <div class="row between">
@@ -155,8 +169,9 @@ $config = [
             <input type="date" class="input" style="width: auto" data-co-date hidden>
           </div>
           <p class="small muted" data-co-show="unknown" hidden>Точное время согласуем с получателем.</p>
+          <p class="small muted" data-co-holiday-note hidden></p>
+          <p class="small muted" data-co-no-time hidden>Все интервалы заняты. Выберите другую дату.</p>
           <div class="slots" data-co-show="slots">
-            <p class="small muted" data-co-holiday-note hidden></p>
             <?php foreach (Slots::ALL as $s): ?>
               <button type="button" class="chip" data-co-slot="<?= e($s) ?>"><?= e($s) ?></button>
             <?php endforeach ?>

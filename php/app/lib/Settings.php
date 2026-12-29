@@ -10,6 +10,7 @@ final class Settings
         return match ($key) {
             'shop' => Defaults::SHOP,
             'delivery' => Defaults::DELIVERY,
+            'deliveryDays' => ['2026-12-31' => ['inside' => 'paid', 'outside' => 'paid', 'prices' => [], 'closed' => []]],
             'districts' => Defaults::DISTRICTS,
             'colors' => Occasions::COLORS,
             'catalog' => Defaults::CATALOG,
@@ -25,7 +26,7 @@ final class Settings
             $raw = Db::value('SELECT value FROM settings WHERE `key` = ?', [$key]);
             $val = $raw === null ? null : json_decode($raw, true);
             // Списки (районы, цвета) храним целиком, объекты дополняем новыми полями по умолчанию
-            self::$cache[$key] = !is_array($val) ? $def : (array_is_list($def) ? $val : array_merge($def, $val));
+            self::$cache[$key] = !is_array($val) ? $def : (($key === 'deliveryDays' || array_is_list($def)) ? $val : array_merge($def, $val));
             // Часы салонов, сохранённые ещё как «8:00–21:00» (ежедневно): с 2026-10-24 в воскресенье с 10:00
             if ($key === 'delivery') {
                 foreach (self::$cache[$key]['shops'] ?? [] as $i => $s) {

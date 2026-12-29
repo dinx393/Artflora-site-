@@ -10,6 +10,20 @@
     var cfg = data.delivery;
     // Корзина с букетом «Только из Уручья»: карта «доставка только из этого филиала» (checkout.js шлёт «zmap:variant»)
     var variants = data.variants || {};
+    var variant = "";
+    var rate = null;
+    function applyRate() {
+      var base = variants[variant] || data.delivery;
+      cfg = base;
+      if (rate) {
+        cfg = Object.assign({}, base, rate);
+        cfg.areas = base.areas.map(function (area, i) {
+          return Object.assign({}, area, rate.areas[i]);
+        });
+      }
+      if (map) map.closePopup();
+      renderPlaces();
+    }
     var dyn = null; // слой с зонами, участками и магазинами: перерисовываем при смене карты
     var pickMode = box.hasAttribute("data-zmap-pick-mode");
     var toggle = box.querySelector("[data-zmap-toggle]");
@@ -36,20 +50,22 @@
         var free = !z.noFree && subtotalKop >= cfg.freeFromKop;
         return { key: "zone:" + (i + 1), place: { type: "zone", zone: i + 1 }, color: Z.zoneColor(i + 1, z.color), title: i === last ? "Дальше, до МКАД" : "До " + z.maxKm + " км от магазина", price: free ? "Бесплатно" : byn(z.priceKop), free: free };
       });
+      var outsideFree = cfg.outsideFreeKop != null && subtotalKop >= cfg.outsideFreeKop;
+      function outsidePrice(price) { return outsideFree ? "Бесплатно" : byn(price); }
       if (cfg.otherShops) {
         // Карта «доставка из филиала»: за МКАД цена зависит от того, к какому филиалу ближе
         if (cfg.zones.length) list[list.length - 1].title = "Дальше по Минску";
-        list.push({ key: "outside", place: { type: "outside" }, color: cfg.outsideColor || Z.OUTSIDE_COLOR, title: "За МКАД рядом с этим филиалом", price: byn(cfg.outsideMkadKop) });
-        list.push({ key: "outside-far", place: { type: "outside", far: true }, color: cfg.shopOrder.farOutsideColor, title: "За МКАД со стороны другого филиала", price: byn(cfg.outsideMkadKop + cfg.shopOrder.outsideExtraKop) });
+        list.push({ key: "outside", place: { type: "outside" }, color: cfg.outsideColor || Z.OUTSIDE_COLOR, title: "За МКАД рядом с этим филиалом", free: outsideFree, price: outsidePrice(cfg.outsideMkadKop) });
+        list.push({ key: "outside-far", place: { type: "outside", far: true }, color: cfg.shopOrder.farOutsideColor, title: "За МКАД со стороны другого филиала", free: outsideFree, price: outsidePrice(cfg.outsideMkadKop + cfg.shopOrder.outsideExtraKop) });
       } else {
-        list.push({ key: "outside", place: { type: "outside" }, color: cfg.outsideColor || Z.OUTSIDE_COLOR, title: "За МКАД", price: byn(cfg.outsideMkadKop) });
+        list.push({ key: "outside", place: { type: "outside" }, color: cfg.outsideColor || Z.OUTSIDE_COLOR, title: "За МКАД", free: outsideFree, price: outsidePrice(cfg.outsideMkadKop) });
       }
       cfg.areas.forEach(function (a) {
         if (a.noDelivery || a.points.length < 3) return;
-        if (!a.sides) return list.push({ key: "area:" + a.name, place: { type: "area", name: a.name }, color: a.color, title: a.name, price: byn(a.priceKop) });
+        if (!a.sides) return list.push({ key: "area:" + a.name, place: { type: "area", name: a.name }, color: a.color, title: a.name, free: outsideFree, price: outsidePrice(a.priceKop) });
         // Карта «из филиала»: участок может лежать по обе стороны города
-        if (a.sides[0]) list.push({ key: "area:" + a.name, place: { type: "area", name: a.name }, color: a.color, title: a.name + " рядом с этим филиалом", price: byn(a.priceKop) });
-        if (a.sides[1]) list.push({ key: "area-far:" + a.name, place: { type: "area", name: a.name, far: true }, color: cfg.shopOrder.farAreaColor, title: a.name + " со стороны другого филиала", price: byn(a.priceKop + a.farExtraKop) });
+        if (a.sides[0]) list.push({ key: "area:" + a.name, place: { type: "area", name: a.name }, color: a.color, title: a.name + " рядом с этим филиалом", free: outsideFree, price: outsidePrice(a.priceKop) });
+        if (a.sides[1]) list.push({ key: "area-far:" + a.name, place: { type: "area", name: a.name, far: true }, color: cfg.shopOrder.farAreaColor, title: a.name + " со стороны другого филиала", free: outsideFree, price: outsidePrice(a.priceKop + a.farExtraKop) });
       });
       return list;
     }
@@ -109,10 +125,19 @@
     }
     if (pickMode) {
       renderPlaces();
+      var chosenDate = "";
+      document.addEventListener("zmap:date", function (e) {
+        chosenDate = e.detail;
+        var next = (data.rates[chosenDate] || {})[variant];
+        if (rate === next) return;
+        rate = next;
+        applyRate();
+      });
       document.addEventListener("zmap:variant", function (e) {
-        var next = (e.detail && variants[e.detail]) || data.delivery;
-        if (next === cfg) return;
-        cfg = next;
+        if (variant === e.detail) return;
+        variant = e.detail;
+        rate = (data.rates[chosenDate] || {})[variant];
+        applyRate();
         selected = null;
         dropPin();
         say("");
@@ -126,6 +151,7 @@
       document.addEventListener("zmap:subtotal", function (e) {
         if (e.detail === subtotalKop) return;
         subtotalKop = e.detail;
+        if (map) map.closePopup();
         renderPlaces();
       });
       box.querySelector("[data-zmap-places]").addEventListener("click", function (e) {

@@ -271,7 +271,7 @@ final class Seo
         $zones = array_map(fn ($z) => Money::format((int) $z['priceKop']), $delivery['zones']);
         return [
             ['Сколько стоит доставка цветов по Минску?',
-                'Доставка по Минску стоит от ' . Money::format(Delivery::minKop($delivery)) . ' до ' . end($zones) . ' — зависит от того, как далеко адрес от ближайшего нашего магазина. За МКАД — ' . Money::format($delivery['outsideMkadKop']) . '. При заказе от ' . Money::format($delivery['freeFromKop']) . ' доставка по Минску бесплатная, а самовывоз дешевле на ' . $delivery['pickupDiscountPct'] . '%.'],
+                'Доставка по Минску стоит от ' . Money::format(Delivery::minKop($delivery)) . ' до ' . end($zones) . ' — зависит от того, как далеко адрес от ближайшего нашего магазина. За МКАД — ' . Money::format($delivery['outsideMkadKop']) . '. При заказе от ' . Money::format($delivery['freeFromKop']) . ' доставка по Минску бесплатная, кроме дат с праздничным тарифом, а самовывоз дешевле на ' . $delivery['pickupDiscountPct'] . '%.'],
             ['Можно ли заказать букет с доставкой сегодня?',
                 'Да. Букет можно заказать на сегодня, если до доставки осталось ' . Text::fromHours($shop['leadHours']) . '. Мы везём цветы из ближайшего салона, поэтому доставка по Минску в день заказа — обычное дело.'],
             ['Как убедиться, что букет будет как на фото?',

@@ -46,15 +46,12 @@
     var hm = s.split("–")[0].split(":"); // «9:30–10:30» → 9.5
     return parseInt(hm[0], 10) + (parseInt(hm[1] || "0", 10) / 60);
   }
-  // В воскресенье — с 10:00 (Slots::forDate)
   function slotsForDate(date) {
-    var md = date.slice(5), from = md === "01-01" || md === "01-02" ? 12 : (md === "01-03" ? 10 : null);
-    if (from === null && new Date(Date.parse(date + "T00:00:00Z")).getUTCDay() === 0) from = cfg.sundayFrom;
-    var out = from === null ? cfg.slots.slice() : cfg.slots.filter(function (s) { return startHour(s) >= from; });
-    var closed = (cfg.holidayClosedSlots || {})[date] || (cfg.holidayClosedSlots || {})[md] || [];
-    return out.filter(function (s) { return closed.indexOf(s) < 0; });
+    return cfg.calendar[st.method][date] || [];
   }
-  function holidayNote(date) { return date.slice(5) === "12-31" ? (cfg.holidayNote31 || "31 декабря доставка платная из-за праздничной загрузки и тарифов курьеров.") : ""; }
+  function holidayNote(date) {
+    return st.method === "DELIVERY" ? cfg.notes[date] || "" : "";
+  }
   function availableSlots(date, lead) {
     var m = minskNow();
     if (date < m.date) return [];
@@ -202,16 +199,20 @@
     }
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
+    if (st.dayMode === "today" && !availableSlots(today, cfg.leadHours).length) st.dayMode = "tomorrow";
+    var request = ctrl;
+    st.quoting = true;
     var unknown = st.method === "DELIVERY" && st.unknown;
     fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cart: cart, method: st.method, place: st.method === "DELIVERY" && !unknown ? st.place : null }),
+      body: JSON.stringify({ cart: cart, date: date(), method: st.method, place: st.method === "DELIVERY" && !unknown ? st.place : null }),
       signal: ctrl.signal,
     })
       .then(function (r) { return r.json(); })
       .then(function (t) {
-        if (!t || !t.priced) return;
+        if (request !== ctrl || !t || !t.priced) return;
+        st.quoting = false;
         st.totals = t;
         // Появился или пропал букет «Только из Уручья»: карта и цены зон другие, выбранное место сбрасываем
         var only = t.priced.onlyShop || "";
@@ -243,7 +244,11 @@
         window.ArtfloraGoalOnce("cart-view", { ym: "cart_view", params: analyticsParams("cart_view") });
         render();
       })
-      .catch(function () {});
+      .catch(function () {
+        if (request !== ctrl) return;
+        st.error = { field: "delivery", text: "Не удалось обновить стоимость. Выберите дату ещё раз." };
+        render();
+      });
   }
 
   function changeLine(bouquetId, size, fn) {
@@ -389,6 +394,8 @@
     show("address", st.method === "DELIVERY" && !unknown);
     show("slots", !unknown);
     var holiday = $("[data-co-holiday-note]");
+    document.dispatchEvent(new CustomEvent("zmap:date", { detail: date() }));
+    $("[data-co-no-time]").hidden = slots.length > 0;
     holiday.hidden = !holidayNote(date());
     holiday.textContent = holidayNote(date());
     setOn("[data-co-shop]", "data-co-shop", st.shop);
@@ -420,9 +427,9 @@
       setText("[data-co-zone-name]", placeTitle(d));
       setHtml("[data-co-zone-price]", t.deliveryKop === 0 ? "Бесплатно" : byn(t.deliveryKop));
       setText("[data-co-zone-shop]", d.shopName ? "из магазина " + d.shopName : st.variant ? "из магазина " + shopName(st.variant) : "из ближайшего магазина");
-      var left = Math.max(0, cfg.freeFromKop - t.priced.bouquetsKop - t.priced.addonsKop);
+      var left = d.leftToFreeKop;
       var free = $("[data-co-zone-free]");
-      free.hidden = !(left > 0 && !d.area && !d.outside && d.freeEligible !== false);
+      free.hidden = !left;
       free.textContent = "До бесплатной доставки " + formatByn(left);
     }
     var places = root.querySelector("[data-zmap-places]");
@@ -486,7 +493,7 @@
     var deliveryReady = st.method === "PICKUP" || unknown || !!d;
     var canNext1 = lines.length > 0 && !conflict.length;
     var canNext2 = unknown ? slots.length > 0 : deliveryReady && !!st.slot && (st.method === "PICKUP" || address.length > 3);
-    var canSubmit = canNext1 && canNext2 && recipientOk && inputs.customerName.value.trim().length > 0 && digits(inputs.customerPhone.value).length >= 9 && inputs.consent.checked && !companyErr;
+    var canSubmit = !st.quoting && canNext1 && canNext2 && recipientOk && inputs.customerName.value.trim().length > 0 && digits(inputs.customerPhone.value).length >= 9 && inputs.consent.checked && !companyErr;
 
     var err = $("[data-co-error]");
     err.hidden = !(st.error && st.error.field !== "slot");
@@ -515,6 +522,7 @@
 
   // ---- Отправка ----
   function submit() {
+    if (st.quoting) return;
     var cart = Cart.get();
     var unknown = st.method === "DELIVERY" && st.unknown;
     st.error = null;
@@ -616,9 +624,9 @@
     b.addEventListener("click", function () { st.shop = b.getAttribute("data-co-shop"); checkoutField("pickup_shop"); render(); });
   });
   $$("[data-co-day]").forEach(function (b) {
-    b.addEventListener("click", function () { st.dayMode = b.getAttribute("data-co-day"); checkoutField("delivery_day"); render(); });
+    b.addEventListener("click", function () { st.dayMode = b.getAttribute("data-co-day"); checkoutField("delivery_day"); refresh(); render(); });
   });
-  inputs.date.addEventListener("change", function () { if (inputs.date.value) { st.otherDate = inputs.date.value; checkoutField("delivery_date"); } render(); });
+  inputs.date.addEventListener("change", function () { if (inputs.date.value) { st.otherDate = inputs.date.value; checkoutField("delivery_date"); refresh(); } render(); });
   $$("[data-co-slot]").forEach(function (b) {
     b.addEventListener("click", function () { st.slot = b.getAttribute("data-co-slot"); checkoutField("delivery_slot"); if (st.error && st.error.field === "slot") st.error = null; render(); });
   });

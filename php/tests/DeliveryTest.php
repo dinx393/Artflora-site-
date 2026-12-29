@@ -6,6 +6,15 @@ $at = function (string $name): array {
 };
 $cfg = Defaults::DELIVERY;
 
+test('отдельные пороги в пределах МКАД и за МКАД', function () use ($cfg, $at) {
+    $zone = ['type' => 'zone', 'zone' => 3];
+    $special = DeliveryDays::apply($cfg, ['inside' => 25000, 'outside' => 35000]);
+    eq(Delivery::quotePlace($zone, 24999, $special)['priceKop'], 1400);
+    eq(Delivery::quotePlace($zone, 25000, $special)['priceKop'], 0);
+    eq(Delivery::quotePlace(['type' => 'outside'], 34999, $special)['priceKop'], $cfg['outsideMkadKop']);
+    eq(Delivery::quotePlace(['type' => 'outside'], 35000, $special)['priceKop'], 0);
+    eq(Delivery::quote($at('Заславль'), 35000, $special)['priceKop'], 0);
+});
 test('без платных участков зона «за МКАД» не ограничена, участок «не возим» важнее', function () use ($cfg) {
     eq(Delivery::quote(['lat' => 54.2279, 'lng' => 28.505], 13000, $cfg)['priceKop'], $cfg['outsideMkadKop']); // Борисов
     $no = ['areas' => [['name' => 'Борисов', 'color' => '#999999', 'priceKop' => 0, 'noDelivery' => true,
@@ -51,7 +60,7 @@ test('Малиновку везём из магазина на Чечота', fn
 test('центр — третья зона, 14 BYN (как в макете)', function () use ($at, $cfg) {
     $q = Delivery::quote($at('Центр'), 13000, $cfg);
     eq($q['priceKop'], 1400);
-    eq($q['leftToFreeKop'], 7000);
+    eq($q['leftToFreeKop'], 4000);
 });
 test('за МКАД — одна цена, без доплаты за км', function () use ($at, $cfg) {
     $q = Delivery::quote($at('Заславль'), 13000, $cfg);
@@ -60,7 +69,18 @@ test('за МКАД — одна цена, без доплаты за км', fun
     eq(Delivery::quote(['lat' => 53.6, 'lng' => 27.4], 13000, $cfg)['priceKop'], $cfg['outsideMkadKop'], 'дальше — та же цена');
     eq(Delivery::quotePlace(['type' => 'outside'], 13000, $cfg)['priceKop'], $cfg['outsideMkadKop'], 'кнопка «За МКАД»');
 });
-test('бесплатно от 200 BYN внутри МКАД', fn () => eq(Delivery::quote($at('Центр'), 20000, $cfg)['priceKop'], 0));
+test('бесплатно от 170 BYN внутри МКАД, исключение только на дату доставки', function () use ($cfg, $at) {
+    $rules = ['2026-12-31' => ['inside' => 'paid', 'outside' => 'paid', 'prices' => ['zone2' => 2150, 'outside' => 5000]],
+              '2027-02-14' => ['inside' => 'paid', 'outside' => 'paid', 'prices' => ['zone2' => 3100]]];
+    $zone = ['type' => 'zone', 'zone' => 3];
+    foreach (['2026-12-30' => 0, '2026-12-31' => 2150, '2027-01-01' => 0, '2027-01-02' => 0, '2027-02-14' => 3100, '2027-12-31' => 0] as $date => $price) {
+        $day = DeliveryDays::apply($cfg, $rules[$date] ?? []);
+        eq(Delivery::quotePlace($zone, 17000, $day)['priceKop'], $price, $date);
+        eq(Delivery::quote($at('Центр'), 17000, $day)['priceKop'], $price, $date);
+    }
+    eq(Delivery::quotePlace($zone, 16999, $cfg)['priceKop'], 1400);
+    eq(Delivery::quotePlace(['type' => 'outside'], 30000, DeliveryDays::apply($cfg, $rules['2026-12-31']))['priceKop'], 5000);
+});
 test('за МКАД бесплатной доставки нет', fn () => eq(Delivery::quote($at('Заславль'), 25000, $cfg)['priceKop'], $cfg['outsideMkadKop']));
 test('далеко за МКАД — та же цена «за МКАД»', fn () => eq(Delivery::quote(['lat' => 53.13, 'lng' => 26.01], 13000, $cfg)['priceKop'], $cfg['outsideMkadKop']));
 test('самовывоз: конечная цена округляется математически до целого BYN', function () use ($cfg) {

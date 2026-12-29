@@ -1,5 +1,12 @@
 <?php
 group('интервалы доставки');
+test('шапка показывает предупреждение с 29 по 31 декабря по минскому времени', function () {
+    $days = ['2026-12-31' => ['inside' => 'paid', 'outside' => 'paid']];
+    foreach (['2026-12-28' => false, '2026-12-29' => true, '2026-12-30' => true, '2026-12-31' => true, '2027-01-01' => false] as $date => $visible) {
+        eq(str_contains(DeliveryDays::ribbonNotice($date, $days), '31 декабря доставка платная'), $visible, $date);
+    }
+    eq(DeliveryDays::ribbonNotice('2026-12-31', []), '');
+});
 $now = strtotime('2026-10-15T08:30:00Z'); // 11:30 по Минску
 test('интервалы по часу каждые полчаса, с 9 до 21', function () {
     eq(count(Slots::ALL), 23);
@@ -45,8 +52,16 @@ test('воскресенье — доставка с 10:30 (салоны отк�
     $at = fn (string $hm) => strtotime("2026-10-24 $hm:00 UTC") - 3 * 3600;
     eq(Slots::nextDelivery(1, $at('22:00')), ['day' => 'завтра', 'when' => 'с 10:30']); // суббота вечером
 });
-test('праздничный график: 1 января начинается с 12:30, 3 января с 10:00', function () {
+test('праздничный график: 1 января начинается с 12:30, 3 января с 10:30', function () {
     eq(Slots::forDate('2027-01-01')[0], '12:30–13:30');
     eq(Slots::forDate('2027-01-02')[0], '12:30–13:30');
-    eq(Slots::forDate('2027-01-03')[0], '10:00–11:00');
+    eq(Slots::forDate('2027-01-03')[0], '10:30–11:30');
+    foreach (['2027-01-01' => '17:00–18:00', '2027-01-02' => '17:00–18:00', '2027-01-03' => '19:00–20:00'] as $date => $end) {
+        $slots = Slots::forDate($date);
+        eq(end($slots), $end);
+    }
+    $days = ['2027-01-01' => ['closed' => ['12:30–13:30']]];
+    eq(Slots::forDate('2027-01-01', $days)[0], '13:00–14:00');
+    eq(Slots::forDate('2027-01-01', $days, true)[0], '12:00–13:00');
+    eq(Slots::nextDelivery(1, strtotime('2026-12-31T19:00:00Z'), $days)['when'], 'с 13:00');
 });

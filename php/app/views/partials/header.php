@@ -12,12 +12,21 @@ $blank = fn (string $href) => str_starts_with($href, 'https://') ? ' target="_bl
 <div class="ribbon">
   <?php if (Season::snowOn()): ?><div class="ny-snow" aria-hidden="true"></div><?php endif ?>
   <div class="wrap">
-    <?php /* Сегодня или завтра — по минскому времени: если на сегодня интервалов уже нет, пишем «завтра с 9:00» */ ?>
-    <?php $next = Slots::nextDelivery($shop['leadHours']) ?>
-    <b class="desktop-only"><?= e(mb_strtoupper(mb_substr($next['day'], 0, 1)) . mb_substr($next['day'], 1)) ?> доставим <?= e($next['when']) ?></b>
-    <span class="mobile-only ribbon-when"><b>Доставим <?= e($next['day']) ?></b><span class="ribbon-till"> <?= e($next['when']) ?></span></span>
-    <i aria-hidden="true" class="desktop-only">·</i>
-    <span class="desktop-only">Доставка от <?= e(Money::format(Delivery::minKop($delivery))) ?>, бесплатно от <?= e(Money::format($delivery['freeFromKop'])) ?></span>
+    <?php
+    $days = DeliveryDays::rules();
+    $next = Slots::nextDelivery($shop['leadHours'], null, $days);
+    $today = Slots::minskNow()['date'];
+    $notice = DeliveryDays::ribbonNotice($today, $days);
+    $showStandard = !isset($days[$today]) || DeliveryDays::policy($days[$today], 'inside') === 'normal';
+    ?>
+    <?php if ($next): ?>
+      <b class="desktop-only"><?= e(mb_strtoupper(mb_substr($next['day'], 0, 1)) . mb_substr($next['day'], 1)) ?> доставим <?= e($next['when']) ?></b>
+      <i aria-hidden="true" class="desktop-only">·</i>
+    <?php endif ?>
+    <span class="ribbon-delivery">
+      <?php if ($showStandard): ?>Бесплатная доставка по Минску от <?= e(Money::format($delivery['freeFromKop'])) ?><?php endif ?>
+      <?php if ($notice): ?><a href="/delivery"><?= e($notice) ?></a><?php endif ?>
+    </span>
     <i aria-hidden="true" class="desktop-only">·</i>
     <span class="desktop-only">Фото букета перед отправкой</span>
     <a href="tel:+<?= e(preg_replace('/\D/', '', $shop['phone'])) ?>" class="mobile-only ribbon-phone"><?= Icons::get('phone', 16) ?><?= e($shop['phone']) ?></a>

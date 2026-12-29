@@ -6,12 +6,17 @@ $last = count($d['zones']) - 1;
   <h1 class="h2">Доставка <span class="script">и оплата</span></h1>
   <div class="cards-4">
     <div class="info-card">
-      <h3>Сегодня до 21:00</h3>
-      <p>Везём из ближайшего к вам магазина: Уручье или Малиновка. Заказ на сегодня оформляйте хотя бы за <?= e($shop['leadHours']) ?> ч до нужного времени.</p>
+      <h3>График доставки</h3>
+      <p>1 и 2 января работаем с 12:00 до 18:00, 3 января — с 10:00 до 20:00. В остальные дни — по обычному графику. Заказ на сегодня оформляйте хотя бы за <?= e($shop['leadHours']) ?> ч до нужного времени.</p>
     </div>
     <div class="info-card">
       <h3>Бесплатно от <?= e(Money::format($d['freeFromKop'])) ?></h3>
       <p>Если заказ (букеты и допы к ним) стоит <?= e(Money::format($d['freeFromKop'])) ?> или больше, доставка по Минску <span class="gift">в подарок</span>. Исключение — дальняя красная зона, когда выбранный букет есть только в одном филиале.</p>
+      <?php foreach (DeliveryDays::rules() as $iso => $rule): ?>
+        <?php if (DeliveryDays::note($iso, $rule) && $iso >= Slots::minskNow()['date']): ?>
+          <p><?= e(date('d.m.Y', strtotime($iso))) ?> · <?= e(DeliveryDays::note($iso, $rule)) ?></p>
+        <?php endif ?>
+      <?php endforeach ?>
     </div>
     <div class="info-card">
       <h3>Самовывоз −<?= e($d['pickupDiscountPct']) ?>%</h3>

@@ -879,10 +879,65 @@ Http::post('/admin/orders/address', function () {
 
 // ---------- Доставка ----------
 
+function delivery_day_date(mixed $date): string
+{
+    if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $match)
+        || !checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
+        Http::redirect('/admin/delivery');
+    }
+    return $date;
+}
+
+Http::post('/admin/delivery/day', function () {
+    Auth::requireAdmin('delivery');
+    Auth::checkCsrf();
+    $date = delivery_day_date($_POST['day'] ?? '');
+    $target = '/admin/delivery?day=' . $date;
+    $cfg = Settings::get('delivery');
+    $policy = [];
+    foreach (['inside', 'outside'] as $side) {
+        $mode = $_POST[$side] ?? 'normal';
+        if (!in_array($mode, ['normal', 'paid', 'threshold'], true)) Http::redirect($target . '&invalid=1');
+        if ($mode === 'threshold') {
+            $sum = str_replace(',', '.', trim($_POST[$side . 'Sum'] ?? ''));
+            if (!preg_match('/^\d{1,6}(?:\.\d{1,2})?$/D', $sum) || (float) $sum <= 0) Http::redirect($target . '&invalid=1');
+            $mode = (int) round((float) $sum * 100);
+        }
+        $policy[$side] = $mode;
+    }
+    $prices = [];
+    $closed = $_POST['closed'] ?? [];
+    if (!is_array($closed) || array_filter($closed, fn ($slot) => !is_string($slot)) || array_diff($closed, Slots::forDate($date))) Http::redirect($target . '&invalid=1');
+    foreach (DeliveryDays::fields($cfg) as $key => $field) {
+        $value = str_replace(',', '.', trim($_POST['prices'][$key] ?? ''));
+        if ($value === '') continue;
+        if (!preg_match('/^\d{1,4}(?:\.\d{1,2})?$/D', $value) || ($key !== 'outsideExtraKop' && (float) $value <= 0)) {
+            Http::redirect($target . '&invalid=1');
+        }
+        $prices[$key] = (int) round((float) $value * 100);
+    }
+    Db::tx(function () use ($date, $prices, $closed, $target, $policy) {
+        Db::value('SELECT value FROM settings WHERE `key` = ? FOR UPDATE', ['deliveryDays']);
+        $days = DeliveryDays::rules();
+        if (($_POST['version'] ?? '') !== hash('sha256', Db::json($days[$date] ?? null))) {
+            Http::redirect($target . '&conflict=1');
+        }
+        if (isset($_POST['remove'])) unset($days[$date]);
+        else $days[$date] = $policy + ['prices' => $prices, 'closed' => array_values($closed)];
+        Settings::save('deliveryDays', $days);
+    });
+    Http::redirect($target . '&saved=1');
+});
+
 Http::get('/admin/delivery', function () {
     Auth::requireAdmin('delivery');
+    $days = DeliveryDays::rules();
+    $today = Slots::minskNow()['date'];
+    $future = array_filter(array_keys($days), fn ($iso) => $iso >= $today);
     return admin_page('delivery', [
         'title' => 'Доставка',
+        'days' => $days,
+        'date' => delivery_day_date($_GET['day'] ?? (reset($future) ?: $today)),
         'editor' => ['delivery' => Settings::get('delivery'), 'districts' => Settings::get('districts'), 'stamp' => admin_stamp('delivery')],
         'head' => '<link rel="stylesheet" href="' . View::asset('vendor/leaflet/leaflet.css') . '">',
         'scripts' => '<script src="' . View::asset('vendor/leaflet/leaflet.js') . '"></script>' . admin_scripts('delivery-zones.js', 'admin-delivery.js'),
@@ -1164,12 +1219,6 @@ Http::post('/admin/season', function () {
     $d = (string) ($_POST['switchDate'] ?? '');
     if (preg_match('/^\d{4}-(\d\d-\d\d)$/', $d, $m)) $cfg['switchDate'] = $m[1];
     foreach (['hours31', 'hours1'] as $k) $cfg[$k] = mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 40);
-    $closed = [];
-    foreach (['12-31', '01-01', '01-02', '01-03'] as $md) {
-        $raw = mb_substr(trim((string) ($_POST['closed_' . $md] ?? '')), 0, 1000);
-        $closed[$md] = array_values(array_filter(array_map('trim', explode(',', $raw)), fn ($s) => in_array($s, Slots::ALL, true)));
-    }
-    $cfg['holidayClosedSlots'] = $closed;
     Settings::save('season', $cfg);
     Http::redirect('/admin/season?saved=1');
 });

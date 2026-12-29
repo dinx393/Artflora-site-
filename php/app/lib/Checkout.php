@@ -109,7 +109,7 @@ final class Checkout
     public static function totals(array $cart, string $method, ?array $place, ?string $date = null): array
     {
         $priced = self::priceCart($cart);
-        $cfg = self::deliveryConfig($priced['onlyShop']);
+        $cfg = self::deliveryConfig($priced['onlyShop'], $date);
         $goods = $priced['bouquetsKop'] + $priced['addonsKop'];
         $quote = null;
         $discountKop = 0;
@@ -119,7 +119,6 @@ final class Checkout
             $discountKop = Delivery::pickupDiscountKop($goods, $cfg);
         } elseif ($place) {
             // бесплатная доставка — от суммы всей корзины: букеты и допы (решение владельца 2026-11-06)
-            if ($date && substr($date, 5) === '12-31') $cfg['freeFromKop'] = PHP_INT_MAX;
             $quote = Delivery::quotePlace($place, $goods, $cfg);
             if ($quote['ok']) $deliveryKop = $quote['priceKop'];
         }
@@ -127,9 +126,12 @@ final class Checkout
     }
 
     // Настройки доставки для корзины: обычные или «доставка из одного филиала»
-    public static function deliveryConfig(string $onlyShop): array
+    public static function deliveryConfig(string $onlyShop, ?string $date = null): array
     {
         $cfg = Settings::get('delivery');
+        if ($date && isset(DeliveryDays::rules()[$date])) {
+            $cfg = DeliveryDays::apply($cfg, DeliveryDays::rules()[$date]);
+        }
         if ($onlyShop === '') return $cfg;
         try {
             return Delivery::fromShop($cfg, $onlyShop);
@@ -326,8 +328,8 @@ final class Checkout
         $cfg = Settings::get('delivery');
         $unknown = $o['method'] === 'DELIVERY' && $o['addressUnknown'];
         $lead = $shopSettings['leadHours'];
-        $season = Settings::get('season');
-        if ($unknown ? !Slots::isDateAllowed($o['date'], $lead, $now, $season) : !Slots::isSlotAllowed($o['date'], $o['slot'], $lead, $now, $season)) {
+        $season = DeliveryDays::rules();
+        if ($unknown ? !Slots::isDateAllowed($o['date'], $lead, $now, $season) : !Slots::isSlotAllowed($o['date'], $o['slot'], $lead, $now, $season, $o['method'] === 'PICKUP')) {
             return ['ok' => false, 'error' => $unknown ? 'На этот день уже не успеваем, выберите другой' : 'Это время уже недоступно, выберите другое', 'field' => 'slot'];
         }
 
@@ -341,7 +343,7 @@ final class Checkout
         }
 
         $t = self::totals($o['cart'], $o['method'], $place, $o['date']);
-        if ($place && ($t['quote']['ok'] ?? false)) $o['district'] = Delivery::placeLabel($place, $t['quote'], self::deliveryConfig($t['priced']['onlyShop']));
+        if ($place && ($t['quote']['ok'] ?? false)) $o['district'] = Delivery::placeLabel($place, $t['quote'], self::deliveryConfig($t['priced']['onlyShop'], $o['date']));
         if ($t['priced']['removed']) {
             return ['ok' => false, 'error' => 'Часть букетов закончилась, корзина обновлена. Проверьте заказ ещё раз', 'removed' => $t['priced']['removed']];
         }

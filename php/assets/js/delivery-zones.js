@@ -77,6 +77,7 @@
   function quote(point, subtotalKop, cfg) {
     var km = Infinity;
     cfg.shops.forEach(function (s) { km = Math.min(km, distanceKm(point, s.location)); });
+    var outsideFree = cfg.outsideFreeKop != null && subtotalKop >= cfg.outsideFreeKop;
     var area = null;
     (cfg.areas || []).some(function (a) { return a.points.length >= 3 && insidePolygon(point, a.points) && (area = a); });
     if (area) {
@@ -85,7 +86,7 @@
       // Карта «из филиала»: со стороны другого филиала участок дороже и закрашен своим цветом (Delivery::fromShop)
       var areaFar = !!area.farExtraKop && (cfg.otherShops || []).some(function (o) { return distanceKm(point, o) < km; });
       if (areaFar) tag = { name: area.name, color: cfg.shopOrder.farAreaColor, farSide: true };
-      return { ok: true, km: Math.round(km * 10) / 10, zone: 0, outsideMkadKm: 0, priceKop: area.priceKop + (areaFar ? area.farExtraKop : 0), area: tag };
+      return { ok: true, km: Math.round(km * 10) / 10, zone: 0, outsideMkadKm: 0, priceKop: outsideFree ? 0 : area.priceKop + (areaFar ? area.farExtraKop : 0), area: tag };
     }
     var fromCenter = distanceKm(point, cfg.mkadCenter);
     var customMkad = (cfg.mkadBoundary || []).length >= 3;
@@ -99,7 +100,7 @@
     // За МКАД — одна цена, без бесплатной доставки (как Delivery::outsideQuote); со стороны другого филиала — дороже
     if (outside > 0) {
       var farSide = (cfg.otherShops || []).some(function (o) { return distanceKm(point, o) < km; });
-      return { ok: true, km: Math.round(km * 10) / 10, zone: zi + 1, outsideMkadKm: outside, outside: true, farSide: farSide, priceKop: cfg.outsideMkadKop + (farSide ? cfg.shopOrder.outsideExtraKop : 0) };
+      return { ok: true, km: Math.round(km * 10) / 10, zone: zi + 1, outsideMkadKm: outside, outside: true, farSide: farSide, priceKop: outsideFree ? 0 : cfg.outsideMkadKop + (farSide ? cfg.shopOrder.outsideExtraKop : 0) };
     }
     var freeEligible = !cfg.zones[zi].noFree;
     var free = freeEligible && subtotalKop >= cfg.freeFromKop;

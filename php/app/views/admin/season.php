@@ -30,9 +30,7 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
     <label class="ny-check" style="padding-left: 28px"><input type="checkbox" name="garland" value="1" <?= $check('garland') ?>> Гирлянда под шапкой</label>
   </div>
   <div class="card stack" style="gap: 12px">
-    <b>Закрытые интервалы доставки</b>
-    <span class="small muted">Перечислите интервалы через запятую — например: 12:00–13:00, 12:30–13:30. Пусто — все интервалы доступны.</span>
-    <?php foreach (['12-31' => '31 декабря', '01-01' => '1 января', '01-02' => '2 января', '01-03' => '3 января'] as $md => $label): ?><label class="stack" style="gap: 6px; max-width: 600px"><span><?= e($label) ?></span><input class="input" name="closed_<?= e($md) ?>" value="<?= e(implode(', ', $cfg['holidayClosedSlots'][$md] ?? [])) ?>" placeholder="Например: 16:00–17:00"></label><?php endforeach ?>
+    <a href="/admin/delivery?day=<?= e(Slots::minskNow()['date']) ?>#days">Тарифы и закрытые интервалы по датам →</a>
   </div>
   <div class="card stack" style="gap: 12px">
     <b>Раздел «Зимнее настроение» / «Новый год»</b>
@@ -79,8 +77,8 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
     <b>Часы работы в праздники</b>
     <span class="small muted">Пишутся в подвале сайта и в блоке «Успеть к празднику». Пусто — не пишем.</span>
     <div class="row" style="gap: 16px; flex-wrap: wrap">
-      <label class="stack" style="gap: 6px"><span>31 декабря</span><input class="input" name="hours31" value="<?= e($cfg['hours31']) ?>" placeholder="8:00–18:00" maxlength="40"></label>
-      <label class="stack" style="gap: 6px"><span>1 января</span><input class="input" name="hours1" value="<?= e($cfg['hours1']) ?>" placeholder="12:00–21:00" maxlength="40"></label>
+      <label class="stack" style="gap: 6px"><span>31 декабря</span><input class="input" name="hours31" value="<?= e($cfg['hours31']) ?>" placeholder="Обычный график" maxlength="40"></label>
+      <label class="stack" style="gap: 6px"><span>1 января</span><input class="input" name="hours1" value="<?= e($cfg['hours1']) ?>" placeholder="12:00–18:00" maxlength="40"></label>
     </div>
   </div>
   <div><button class="btn btn-lg">Сохранить</button></div>

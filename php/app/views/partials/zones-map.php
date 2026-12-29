@@ -21,6 +21,7 @@ $zmapDelivery = fn (array $delivery) => [
             + (isset($a['farExtraKop']) ? ['farExtraKop' => $a['farExtraKop'], 'sides' => $a['sides']] : []), $delivery['areas'] ?? [])),
 ];
 $zmap = [
+    'rates' => $rates ?? [],
     'delivery' => $zmapDelivery($delivery),
     'variants' => (object) array_map($zmapDelivery, $variants ?? []),
     'districts' => array_map(fn ($d) => ['name' => $d['name'], 'lat' => $d['lat'], 'lng' => $d['lng'], 'isArea' => !empty($d['isArea'])], $districts),
