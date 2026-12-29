@@ -29,7 +29,7 @@ final class Defaults
 
     // Новогодний сезон (Season, админка → «Новый год»): оформление, раздел «Зимнее настроение» / «Новый год»,
     // с какого дня (ММ-ДД) раздел называется «Новый год», часы работы 31 декабря и 1 января (пусто — не пишем).
-    public const SEASON = ['theme' => false, 'snow' => true, 'garland' => true, 'section' => false, 'switchDate' => '12-25', 'hours31' => '', 'hours1' => '', 'bouquetOrder' => []];
+    public const SEASON = ['theme' => false, 'snow' => true, 'garland' => true, 'section' => false, 'switchDate' => '12-25', 'hours31' => '', 'hours1' => '', 'holidayClosedSlots' => [], 'bouquetOrder' => []];
 
     // Координаты приблизительные, их можно уточнить в настройках.
     public const DELIVERY = [
@@ -52,7 +52,7 @@ final class Defaults
         'outsideBoundary' => [],
         // Если есть платные участки за городом, их внешний контур — предел доставки. За ним карта отвечает «не возим».
         'limitToDeliveryAreas' => true,
-        'freeFromKop' => 20000,
+        'freeFromKop' => 17000,
         'pickupDiscountPct' => 10,
         // Доставка, оформленная прямо в филиале (решение владельца 2026-10-27, только пояснение на «Доставка и оплата»):
         // дальше farFromKm от филиала по Минску — farKop; со стороны другого филиала за МКАД дороже на outsideExtraKop,

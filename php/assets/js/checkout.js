@@ -48,9 +48,13 @@
   }
   // В воскресенье — с 10:00 (Slots::forDate)
   function slotsForDate(date) {
-    if (new Date(Date.parse(date + "T00:00:00Z")).getUTCDay() !== 0) return cfg.slots.slice();
-    return cfg.slots.filter(function (s) { return startHour(s) >= cfg.sundayFrom; });
+    var md = date.slice(5), from = md === "01-01" || md === "01-02" ? 12 : (md === "01-03" ? 10 : null);
+    if (from === null && new Date(Date.parse(date + "T00:00:00Z")).getUTCDay() === 0) from = cfg.sundayFrom;
+    var out = from === null ? cfg.slots.slice() : cfg.slots.filter(function (s) { return startHour(s) >= from; });
+    var closed = (cfg.holidayClosedSlots || {})[date] || (cfg.holidayClosedSlots || {})[md] || [];
+    return out.filter(function (s) { return closed.indexOf(s) < 0; });
   }
+  function holidayNote(date) { return date.slice(5) === "12-31" ? (cfg.holidayNote31 || "31 декабря доставка платная из-за праздничной загрузки и тарифов курьеров.") : ""; }
   function availableSlots(date, lead) {
     var m = minskNow();
     if (date < m.date) return [];
@@ -384,6 +388,9 @@
     show("unknown", unknown);
     show("address", st.method === "DELIVERY" && !unknown);
     show("slots", !unknown);
+    var holiday = $("[data-co-holiday-note]");
+    holiday.hidden = !holidayNote(date());
+    holiday.textContent = holidayNote(date());
     setOn("[data-co-shop]", "data-co-shop", st.shop);
     // Букет «Только из Уручья»: весь заказ из этого магазина. Букеты из разных магазинов одним заказом не оформить.
     var only = t ? t.priced.onlyShop : "";

@@ -15,10 +15,14 @@ final class Slots
     public const SUNDAY_FROM = 10.5;
 
     // Интервалы дня без учёта «сейчас»: в воскресенье — с 10:30
-    public static function forDate(string $isoDate): array
+    public static function forDate(string $isoDate, ?array $season = null): array
     {
-        if (gmdate('N', strtotime($isoDate . ' 00:00:00 UTC')) !== '7') return self::ALL;
-        return array_values(array_filter(self::ALL, fn ($s) => self::startHour($s) >= self::SUNDAY_FROM));
+        $md = substr($isoDate, 5);
+        $from = $md === '01-01' || $md === '01-02' ? 12 : ($md === '01-03' ? 10 : null);
+        if ($from === null && gmdate('N', strtotime($isoDate . ' 00:00:00 UTC')) === '7') $from = self::SUNDAY_FROM;
+        $out = $from === null ? self::ALL : array_values(array_filter(self::ALL, fn ($s) => self::startHour($s) >= $from));
+        $closed = (array) (($season['holidayClosedSlots'][$isoDate] ?? $season['holidayClosedSlots'][$md] ?? []));
+        return array_values(array_filter($out, fn ($s) => !in_array($s, $closed, true)));
     }
 
     // ['date' => 'YYYY-MM-DD', 'hour' => 11, 'minute' => 30]; $now — метка времени (секунды)
@@ -42,19 +46,19 @@ final class Slots
 
     // Какие интервалы ещё можно выбрать на дату. Сегодня — только те,
     // что начинаются не раньше чем через leadHours (время собрать букет и довезти).
-    public static function available(string $isoDate, int|float $leadHours, ?int $now = null): array
+    public static function available(string $isoDate, int|float $leadHours, ?int $now = null, ?array $season = null): array
     {
         $m = self::minskNow($now);
         if ($isoDate < $m['date']) return [];
-        if ($isoDate > $m['date']) return self::forDate($isoDate);
+        if ($isoDate > $m['date']) return self::forDate($isoDate, $season);
         $ready = $m['hour'] + $m['minute'] / 60 + $leadHours;
-        return array_values(array_filter(self::forDate($isoDate), fn ($s) => self::startHour($s) >= $ready));
+        return array_values(array_filter(self::forDate($isoDate, $season), fn ($s) => self::startHour($s) >= $ready));
     }
 
     // Можно ли ещё привезти в этот день хоть в какой-то интервал (когда время уточним у получателя).
-    public static function isDateAllowed(string $isoDate, int|float $leadHours, ?int $now = null): bool
+    public static function isDateAllowed(string $isoDate, int|float $leadHours, ?int $now = null, ?array $season = null): bool
     {
-        return (bool) self::available($isoDate, $leadHours, $now);
+        return (bool) self::available($isoDate, $leadHours, $now, $season);
     }
 
     // Для плашки вверху: успеем ли ещё сегодня. ['day' => 'сегодня', 'when' => 'до 21:00'] или ['day' => 'завтра', 'when' => 'с 9:00']
@@ -67,8 +71,8 @@ final class Slots
             : ['day' => 'завтра', 'when' => 'с ' . explode('–', self::forDate(self::addDays($date, 1))[0])[0]];
     }
 
-    public static function isSlotAllowed(string $isoDate, string $slot, int|float $leadHours, ?int $now = null): bool
+    public static function isSlotAllowed(string $isoDate, string $slot, int|float $leadHours, ?int $now = null, ?array $season = null): bool
     {
-        return in_array($slot, self::available($isoDate, $leadHours, $now), true);
+        return in_array($slot, self::available($isoDate, $leadHours, $now, $season), true);
     }
 }

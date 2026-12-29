@@ -106,7 +106,7 @@ final class Checkout
     // $place — см. Delivery::quotePlace (Checkout::parsePlace)
     // Есть букеты «только из Уручья» — доставка считается от этого филиала (Delivery::fromShop, как заказ, оформленный
     // в магазине: в дальний конец города дороже), самовывоз — только оттуда.
-    public static function totals(array $cart, string $method, ?array $place): array
+    public static function totals(array $cart, string $method, ?array $place, ?string $date = null): array
     {
         $priced = self::priceCart($cart);
         $cfg = self::deliveryConfig($priced['onlyShop']);
@@ -119,6 +119,7 @@ final class Checkout
             $discountKop = Delivery::pickupDiscountKop($goods, $cfg);
         } elseif ($place) {
             // бесплатная доставка — от суммы всей корзины: букеты и допы (решение владельца 2026-11-06)
+            if ($date && substr($date, 5) === '12-31') $cfg['freeFromKop'] = PHP_INT_MAX;
             $quote = Delivery::quotePlace($place, $goods, $cfg);
             if ($quote['ok']) $deliveryKop = $quote['priceKop'];
         }
@@ -325,7 +326,8 @@ final class Checkout
         $cfg = Settings::get('delivery');
         $unknown = $o['method'] === 'DELIVERY' && $o['addressUnknown'];
         $lead = $shopSettings['leadHours'];
-        if ($unknown ? !Slots::isDateAllowed($o['date'], $lead, $now) : !Slots::isSlotAllowed($o['date'], $o['slot'], $lead, $now)) {
+        $season = Settings::get('season');
+        if ($unknown ? !Slots::isDateAllowed($o['date'], $lead, $now, $season) : !Slots::isSlotAllowed($o['date'], $o['slot'], $lead, $now, $season)) {
             return ['ok' => false, 'error' => $unknown ? 'На этот день уже не успеваем, выберите другой' : 'Это время уже недоступно, выберите другое', 'field' => 'slot'];
         }
 
@@ -338,7 +340,7 @@ final class Checkout
             if (!$place) return ['ok' => false, 'error' => 'Выберите на карте, куда везти', 'field' => 'address'];
         }
 
-        $t = self::totals($o['cart'], $o['method'], $place);
+        $t = self::totals($o['cart'], $o['method'], $place, $o['date']);
         if ($place && ($t['quote']['ok'] ?? false)) $o['district'] = Delivery::placeLabel($place, $t['quote'], self::deliveryConfig($t['priced']['onlyShop']));
         if ($t['priced']['removed']) {
             return ['ok' => false, 'error' => 'Часть букетов закончилась, корзина обновлена. Проверьте заказ ещё раз', 'removed' => $t['priced']['removed']];

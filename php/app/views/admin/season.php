@@ -30,6 +30,11 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
     <label class="ny-check" style="padding-left: 28px"><input type="checkbox" name="garland" value="1" <?= $check('garland') ?>> Гирлянда под шапкой</label>
   </div>
   <div class="card stack" style="gap: 12px">
+    <b>Закрытые интервалы доставки</b>
+    <span class="small muted">Перечислите интервалы через запятую — например: 12:00–13:00, 12:30–13:30. Пусто — все интервалы доступны.</span>
+    <?php foreach (['12-31' => '31 декабря', '01-01' => '1 января', '01-02' => '2 января', '01-03' => '3 января'] as $md => $label): ?><label class="stack" style="gap: 6px; max-width: 600px"><span><?= e($label) ?></span><input class="input" name="closed_<?= e($md) ?>" value="<?= e(implode(', ', $cfg['holidayClosedSlots'][$md] ?? [])) ?>" placeholder="Например: 16:00–17:00"></label><?php endforeach ?>
+  </div>
+  <div class="card stack" style="gap: 12px">
     <b>Раздел «Зимнее настроение» / «Новый год»</b>
     <label class="ny-check"><input type="checkbox" name="section" value="1" <?= $check('section') ?>> Показывать раздел на виду: первым в меню, первым блоком на главной и первой кнопкой над каталогом</label>
     <label class="stack" style="gap: 6px; max-width: 360px">

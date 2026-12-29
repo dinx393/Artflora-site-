@@ -1164,6 +1164,12 @@ Http::post('/admin/season', function () {
     $d = (string) ($_POST['switchDate'] ?? '');
     if (preg_match('/^\d{4}-(\d\d-\d\d)$/', $d, $m)) $cfg['switchDate'] = $m[1];
     foreach (['hours31', 'hours1'] as $k) $cfg[$k] = mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 40);
+    $closed = [];
+    foreach (['12-31', '01-01', '01-02', '01-03'] as $md) {
+        $raw = mb_substr(trim((string) ($_POST['closed_' . $md] ?? '')), 0, 1000);
+        $closed[$md] = array_values(array_filter(array_map('trim', explode(',', $raw)), fn ($s) => in_array($s, Slots::ALL, true)));
+    }
+    $cfg['holidayClosedSlots'] = $closed;
     Settings::save('season', $cfg);
     Http::redirect('/admin/season?saved=1');
 });

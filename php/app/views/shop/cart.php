@@ -12,7 +12,7 @@ $payments = [
 $byn = fn (int $kop) => e(preg_replace('/ BYN$/', '', Money::format($kop))) . '<small class="cur">BYN</small>';
 $config = [
     'shops' => $shops, 'pickupPct' => $pickupPct, 'freeFromKop' => $freeFromKop, 'districts' => $districts, 'leadHours' => $leadHours,
-    'today' => Slots::minskNow()['date'], 'slots' => Slots::ALL, 'sundayFrom' => Slots::SUNDAY_FROM, 'zones' => $delivery['zones'],
+    'today' => Slots::minskNow()['date'], 'slots' => Slots::ALL, 'sundayFrom' => Slots::SUNDAY_FROM, 'holidayClosedSlots' => Settings::get('season')['holidayClosedSlots'] ?? [], 'holidayNote31' => '31 декабря доставка платная: праздничный день, высокая загрузка и тарифы курьеров.', 'zones' => $delivery['zones'],
     // зоны карты «доставка только из этого филиала» (букеты «Только из Уручья»)
     'variantZones' => (object) array_map(fn ($v) => $v['zones'], $variants),
     'addons' => array_map(fn ($a) => ['id' => $a['id'], 'code' => $a['code'], 'name' => $a['name'], 'priceKop' => $a['priceKop']], $addons ?? []),
@@ -156,6 +156,7 @@ $config = [
           </div>
           <p class="small muted" data-co-show="unknown" hidden>Точное время согласуем с получателем.</p>
           <div class="slots" data-co-show="slots">
+            <p class="small muted" data-co-holiday-note hidden></p>
             <?php foreach (Slots::ALL as $s): ?>
               <button type="button" class="chip" data-co-slot="<?= e($s) ?>"><?= e($s) ?></button>
             <?php endforeach ?>
