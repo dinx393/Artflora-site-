@@ -27,7 +27,7 @@ $cardHref = static fn (array $card) => $card['href'] . '?back=' . rawurlencode($
       $recipientPhone = trim((string) $card['recipientPhone']) ?: trim((string) $card['customerPhone']);
       [$deliveryAddress, $apartment] = $splitAddress((string) $card['address']);
       ?>
-      <tr class="status-<?= e($card['status']) ?>" data-href="<?= e($cardHref($card)) ?>" tabindex="0">
+      <tr data-queue="<?= e(Planner::queueKey($card)) ?>" class="status-<?= e($card['status']) ?>" data-href="<?= e($cardHref($card)) ?>" tabindex="0">
         <td><a href="<?= e($cardHref($card)) ?>"><b><?= e($card['number']) ?></b></a></td>
         <td><span class="planner-table-tag source<?= Planner::isShopOrder($card) ? ' shop-order' : '' ?>"><?= e($card['source']) ?></span></td>
         <td><b><?= e(planner_date($card['date'])) ?></b><br><span><?= $card['time'] ? e($card['time']) : 'Без точного времени' ?></span></td>
@@ -38,7 +38,7 @@ $cardHref = static fn (array $card) => $card['href'] . '?back=' . rawurlencode($
             <div class="planner-copy-field<?= $apartment ? ' can-copy' : '' ?>"<?= $apartment ? ' data-copy-text="' . e($apartment) . '" tabindex="0"' : '' ?>><span><small>Квартира</small><?= $apartment ? e($apartment) : '—' ?></span><?php if ($apartment): ?><button type="button" class="planner-copy-value" aria-label="Скопировать квартиру">Копировать</button><?php endif ?></div>
           <?php endif ?>
         </td>
-        <td><span class="planner-table-tag status"><?= e(admin_order_status_label($card['status'], $card['shop'])) ?></span></td>
+        <td><?php require __DIR__ . '/_planner-status.php'; ?></td>
         <td><?= e($shopNames[$card['shop']] ?? 'Не назначен') ?></td>
         <td><span class="planner-table-accept <?= $card['acceptedAt'] ? 'yes' : 'no' ?>"><?= $card['acceptedAt'] ? 'Принят' : 'Не принят' ?></span></td>
         <td><?= $card['courier'] ? e($card['courier']) : '—' ?></td>
@@ -48,7 +48,9 @@ $cardHref = static fn (array $card) => $card['href'] . '?back=' . rawurlencode($
         </td>
         <td class="planner-table-items"><?= $card['items'] ? nl2br(e($card['items'])) : 'Стандартный заказ' ?></td>
         <td><?php if ($card['photos']): ?><span class="planner-table-photo"><img src="<?= e(Uploads::url($card['photos'][0])) ?>" alt="Фото заказа"><?php if (count($card['photos']) > 1): ?><b>+<?= count($card['photos']) - 1 ?></b><?php endif ?></span><?php else: ?>—<?php endif ?></td>
-        <td><b>Букет: <?= e($money($card['bouquetKop'])) ?></b><br>Доставка: <?= e($money($card['deliveryKop'])) ?><br>Предоплата: <?= e($money($card['prepaymentKop'])) ?><?php if ($card['paid']): ?><br><span class="planner-table-paid">Оплачено</span><?php endif ?></td>
+        <td><?php require __DIR__ . '/_planner-payment.php'; ?>
+          <?php if ($card['method'] === 'DELIVERY'): ?>Доставка: <?= e($money($card['deliveryKop'])) ?><br><?php endif ?>
+        </td>
       </tr>
     <?php endforeach ?>
     </tbody>
@@ -57,11 +59,11 @@ $cardHref = static fn (array $card) => $card['href'] . '?back=' . rawurlencode($
 <script>
 document.querySelectorAll('.planner-dispatch-table tbody tr[data-href]').forEach(function (row) {
   row.addEventListener('click', function (event) {
-    if (event.target.closest('a, button, .planner-copy-field')) return;
+    if (event.target.closest('a, button, form, .planner-copy-field')) return;
     if (String(window.getSelection && window.getSelection()).trim()) return;
     location.href = row.dataset.href;
   });
-  row.addEventListener('keydown', function (event) { if (event.key === 'Enter') location.href = row.dataset.href; });
+  row.addEventListener('keydown', function (event) { if (event.target === row && event.key === 'Enter') location.href = row.dataset.href; });
 });
 document.querySelectorAll('.planner-copy-field.can-copy').forEach(function (field) {
   var copy = function () {

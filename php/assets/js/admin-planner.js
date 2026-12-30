@@ -65,6 +65,7 @@
       var sourceValue = document.getElementById("planner-source-value");
       if (sourceValue) sourceValue.value = text;
       markUnclear(r.data.unclear);
+      syncDeliveryRequired();
       parseMsg.textContent = r.data.unclear && r.data.unclear.length ? "Черновик заполнен. Жёлтые поля нужно уточнить." : "Черновик заполнен — проверьте все данные.";
       parseMsg.style.color = "var(--olive)";
       form.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -121,17 +122,50 @@
   var bouquetTotal = form && form.elements.total;
   var deliveryPrice = form && form.elements.deliveryPrice;
   var deliveryField = deliveryPrice && deliveryPrice.closest(".planner-delivery-price");
+  function readKop(raw) {
+    var value = raw.trim().replace(",", ".");
+    if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) return null;
+    return Math.round(Number(value) * 100);
+  }
+
   function syncDeliveryRequired() {
     if (!deliveryPrice) return;
-    var sum = parseFloat(String(bouquetTotal && bouquetTotal.value || "").replace(",", "."));
+    var pickup = method.value === "PICKUP";
+    var amount = readKop(bouquetTotal.value);
+    var prepaid = form.elements.prepayment;
+    var advance = prepaid.value.trim() ? readKop(prepaid.value) : 0;
+    var payable = form.querySelector("[data-pickup-payable]");
+    var remaining = form.querySelector("[data-remaining]");
+    deliveryField.hidden = pickup;
+    deliveryPrice.disabled = pickup;
+    payable.closest("label").hidden = !pickup;
+    form.querySelector("[data-build-label]").textContent = pickup ? "Собрать на, BYN" : "Сумма букета, BYN";
+    bouquetTotal.setCustomValidity(pickup && amount === null ? "Укажите сумму сборки в рублях и копейках" : "");
+    prepaid.setCustomValidity(pickup && advance === null ? "Проверьте сумму предоплаты" : "");
+    var unchanged = method.value === form.dataset.originalMethod && amount === readKop(bouquetTotal.defaultValue);
+    var discount = Number(form.dataset.discount);
+    var price = Math.min(amount, Math.round(amount * (100 - discount) / 10000) * 100);
+    if (unchanged && form.dataset.originalPayable !== "") price = Number(form.dataset.originalPayable);
+    function money(kop) {
+      return (kop / 100).toLocaleString("ru-RU", {maximumFractionDigits: 2});
+    }
+    payable.value = pickup && amount !== null ? money(price) : "";
+    remaining.hidden = !pickup || amount === null || advance === null;
+    var due = form.elements.paid.checked ? 0 : Math.max(0, price - advance);
+    remaining.textContent = "Взять с клиента: " + money(due) + " BYN";
+
     var shopDelivery = form && form.dataset.shopForm === "1" && method && method.value === "DELIVERY";
-    if (bouquetTotal) bouquetTotal.required = !!shopDelivery;
-    var required = method && method.value === "DELIVERY" && !isNaN(sum) && sum < 170;
+    if (bouquetTotal) bouquetTotal.required = pickup || !!shopDelivery;
+    var required = method && method.value === "DELIVERY" && amount !== null && amount < 17000;
     deliveryPrice.required = required;
     if (deliveryField) deliveryField.classList.toggle("is-required", required);
   }
   if (method) method.addEventListener("change", syncDeliveryRequired);
   if (bouquetTotal) bouquetTotal.addEventListener("input", syncDeliveryRequired);
+  if (form) {
+    form.elements.prepayment.addEventListener("input", syncDeliveryRequired);
+    form.elements.paid.addEventListener("change", syncDeliveryRequired);
+  }
   syncDeliveryRequired();
 
   var ready = document.getElementById("planner-ready-photo");

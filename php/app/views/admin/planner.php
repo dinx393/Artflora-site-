@@ -6,8 +6,8 @@ $monthTitle = preg_replace('/^[^,]+,\s*/u', '', $monthTitle);
 $first = $month->modify('first day of this month');
 $start = $first->modify('-' . ((int) $first->format('N') - 1) . ' days');
 $cancelled = array_values(array_filter($cards, fn ($c) => $c['status'] === 'CANCELLED'));
-$awaiting = Planner::isShop() ? array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCELLED' && empty($c['acceptedAt']))) : [];
-$working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCELLED' && (!Planner::isShop() || !empty($c['acceptedAt']))));
+$awaiting = Planner::isShop() ? array_values(array_filter($cards, fn ($c) => $c['status'] === 'CONFIRMED' && empty($c['acceptedAt']))) : [];
+$working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCELLED' && ($c['status'] !== 'CONFIRMED' || !Planner::isShop() || !empty($c['acceptedAt']))));
 ?>
 <div class="planner-head">
   <div>
@@ -83,8 +83,7 @@ $working = array_values(array_filter($cards, fn ($c) => $c['status'] !== 'CANCEL
   <?php endif ?>
   <?php if (Planner::isShop() && $working): ?><h3 class="planner-queue-title">Очередь по времени</h3><?php endif ?>
   <div class="planner-cards">
-    <?php $untimedShown = false; foreach ($working as $card): ?>
-      <?php if (!$card['time'] && !$untimedShown): $untimedShown = true; ?><h3 class="planner-untimed">Без точного времени</h3><?php endif ?>
+    <?php foreach ($working as $card): ?>
       <?php include __DIR__ . '/_planner-card.php'; ?>
     <?php endforeach ?>
   </div>

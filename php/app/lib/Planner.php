@@ -12,6 +12,19 @@ final class Planner
         'CANCELLED' => 'Отменён',
     ];
 
+    public static function pickupPayable(int $goodsKop): int
+    {
+        return $goodsKop - Delivery::pickupDiscountKop($goodsKop, Settings::get('delivery'));
+    }
+
+    public static function balance(array $card): ?int
+    {
+        if ($card['status'] === 'CANCELLED') return null;
+        if ($card['paid']) return 0;
+        if ($card['payableKop'] === null) return null;
+        return max(0, $card['payableKop'] - (int) $card['prepaymentKop']);
+    }
+
     public static function isShop(): bool
     {
         return (Auth::user()['role'] ?? '') === 'shop';
@@ -106,6 +119,7 @@ final class Planner
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
             'recipientName' => $o['recipientName'], 'recipientPhone' => $o['recipientPhone'],
             'source' => trim((string) ($o['plannerSource'] ?? '')) ?: (trim((string) ($o['sourceLast'] ?? '')) ?: (trim((string) ($o['source'] ?? '')) ?: 'Сайт')),
+            'payableKop' => (int) $o['totalKop'],
             'courier' => (string) ($o['plannerCourier'] ?? ''), 'bouquetKop' => (int) $o['itemsKop'],
             'deliveryKop' => (int) $o['deliveryKop'], 'prepaymentKop' => $o['prepaymentKop'] ?? null, 'paid' => (bool) $o['paid'],
             'comment' => (string) ($o['comment'] ?? ''),
@@ -126,6 +140,9 @@ final class Planner
             'items' => $items, 'address' => $o['address'], 'customerName' => $o['customerName'], 'customerPhone' => $o['customerPhone'],
             'recipientName' => $o['recipientName'], 'recipientPhone' => $o['recipientPhone'],
             'source' => trim((string) ($o['source'] ?? '')) ?: 'Вручную', 'courier' => (string) ($o['courier'] ?? ''),
+            'payableKop' => ($o['deliveryMethod'] ?? '') === 'PICKUP'
+                ? ($o['pickupPayableKop'] ?? null)
+                : (isset($o['totalKop']) ? (int) $o['totalKop'] + (int) ($o['deliveryKop'] ?? 0) : null),
             'bouquetKop' => $o['totalKop'] ?? null, 'deliveryKop' => $o['deliveryKop'] ?? null,
             'prepaymentKop' => $o['prepaymentKop'] ?? null, 'paid' => (bool) $o['paid'],
             'comment' => (string) ($o['comment'] ?? ''),
@@ -169,17 +186,23 @@ final class Planner
         if ($method !== '') { $where[] = 'deliveryMethod = ?'; $params[] = $method; }
         foreach (Db::all('SELECT * FROM planner_orders WHERE ' . implode(' AND ', $where ?: ['1']), $params) as $o) $cards[] = self::manualCard($o);
 
-        usort($cards, function ($a, $b) {
-            if (self::isShop()) {
-                $aWaiting = empty($a['acceptedAt']) && $a['status'] !== 'CANCELLED';
-                $bWaiting = empty($b['acceptedAt']) && $b['status'] !== 'CANCELLED';
-                if ($aWaiting !== $bWaiting) return $aWaiting ? -1 : 1;
-            }
-            $ad = ($a['date'] ?? '9999-99-99') . ' ' . ($a['time'] ?: '99:99') . ' ' . $a['number'];
-            $bd = ($b['date'] ?? '9999-99-99') . ' ' . ($b['time'] ?: '99:99') . ' ' . $b['number'];
-            return $ad <=> $bd;
-        });
+        usort($cards, fn ($a, $b) => self::queueKey($a) <=> self::queueKey($b));
         return $cards;
+    }
+
+    public static function queueKey(array $card): string
+    {
+        $priority = match ($card['status']) {
+            'DONE' => 2,
+            'CANCELLED' => 3,
+            'ASSEMBLED', 'PHOTO_SENT', 'ON_THE_WAY' => 1,
+            default => 0,
+        };
+        $time = '99:99';
+        if (preg_match('/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/u', (string) $card['time'], $m)) {
+            $time = sprintf('%02d:%02d', $m[1], $m[2]);
+        }
+        return implode('|', [$priority, $card['date'] ?: '9999-12-31', $time, $card['type'], sprintf('%010d', $card['id'])]);
     }
 
     public static function get(string $type, int $id): ?array

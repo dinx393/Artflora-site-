@@ -1,5 +1,28 @@
 <?php
 
+test('очередь: сначала к сборке по началу интервала, затем собранные, в конце доставленные', function () {
+    $cases = [
+        ['DONE', '8:30', '2026-12-29'], ['ASSEMBLED', '9:30', '2026-12-29'],
+        ['CONFIRMED', '10:00–11:00', '2026-12-29'], ['CONFIRMED', '9:00–10:00', '2026-12-29'],
+        ['CONFIRMED', '', '2026-12-29'], ['CONFIRMED', '9:00', '2026-12-30'],
+        ['CONFIRMED', 'к 9.30', '2026-12-29'], ['ON_THE_WAY', '10:30', '2026-12-29'],
+    ];
+    $keys = [];
+    foreach ($cases as $id => [$status, $time, $date]) {
+        $type = $id % 2 ? 'SITE' : 'MANUAL';
+        $keys[$id] = Planner::queueKey(compact('id', 'status', 'time', 'date', 'type'));
+    }
+    asort($keys);
+    eq(array_keys($keys), [3, 6, 2, 4, 5, 1, 7, 0]);
+});
+test('остаток к оплате учитывает предоплату и оплату целиком', function () {
+    $order = ['status' => 'CONFIRMED', 'paid' => false, 'payableKop' => 18000, 'prepaymentKop' => 5000];
+    eq(Planner::balance($order), 13000);
+    eq(Planner::balance(['paid' => true] + $order), 0);
+    eq(Planner::balance(['prepaymentKop' => 20000] + $order), 0);
+    eq(Planner::balance(['payableKop' => null] + $order), null);
+    eq(Planner::balance(['status' => 'CANCELLED'] + $order), null);
+});
 group('Планировщик');
 test('заказ магазина определяется отдельно от ручного заказа администратора', function () {
     ok(Planner::isShopOrder(['type' => 'MANUAL', 'source' => 'Заказ магазина']));

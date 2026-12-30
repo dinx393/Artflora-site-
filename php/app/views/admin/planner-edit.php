@@ -22,9 +22,10 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
       <h1><?= e($title) ?></h1>
       <?php if (!$isNew && !empty($card['changedAt'])): ?><span class="planner-changed">Изменён <?= e(date('d.m.Y H:i', strtotime($card['changedAt']))) ?></span><?php endif ?>
     </div>
-    <?php if (!$isNew && !empty($card)): ?><span class="planner-status-big status-<?= e($card['status']) ?>"><?= e(admin_order_status_label($card['status'], $card['shop'])) ?></span><?php endif ?>
+    <?php if (!$isNew && !empty($card)) require __DIR__ . '/_planner-status.php'; ?>
   </div>
 
+  <?php if (!$isNew) require __DIR__ . '/_planner-payment.php'; ?>
   <?php if ($isNew && $mode === 'text'): ?>
     <section class="card stack planner-source" style="gap: 10px">
       <b>Текст заказа</b>
@@ -34,7 +35,8 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
   <?php endif ?>
 
   <?php if ($canEdit): ?>
-  <form method="post" action="<?= $action ?>" class="planner-edit-form" id="planner-order-form" data-shop-form="<?= Planner::isShop() ? '1' : '0' ?>">
+  <?php $pickupPct = Settings::get('delivery')['pickupDiscountPct']; ?>
+  <form method="post" data-discount="<?= e($pickupPct) ?>" data-original-method="<?= e($draft['deliveryMethod'] ?? '') ?>" data-original-payable="<?= e($card['payableKop'] ?? '') ?>" action="<?= $action ?>" class="planner-edit-form" id="planner-order-form" data-shop-form="<?= Planner::isShop() ? '1' : '0' ?>">
     <?= Auth::csrfField() ?>
     <input type="hidden" name="id" value="<?= (int) $id ?>">
     <input type="hidden" name="saveKey" value="<?= e($saveKey) ?>">
@@ -53,6 +55,20 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
         <label class="field<?= $fieldClass('shop') ?>"><span>Филиал</span><?php if (Planner::isShop()): ?><input type="hidden" name="shop" value="<?= e(Planner::shopScope()) ?>"><select class="input" disabled><?php foreach ($shops as $s): if ($s['code'] === Planner::shopScope()): ?><option><?= e($s['name']) ?></option><?php endif; endforeach ?></select><?php else: ?><select class="input" name="shop"><option value="">Не назначен</option><?php foreach ($shops as $s): ?><option value="<?= e($s['code']) ?>" <?= ($draft['shop'] ?? '') === $s['code'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach ?></select><?php endif ?><small>Нужно уточнить</small></label>
       </div>
       <label class="field<?= $fieldClass('deliveryMethod') ?>"><span>Получение</span><select class="input" name="deliveryMethod"><option value="">Не указано</option><option value="DELIVERY" <?= ($draft['deliveryMethod'] ?? '') === 'DELIVERY' ? 'selected' : '' ?>>Доставка</option><option value="PICKUP" <?= ($draft['deliveryMethod'] ?? '') === 'PICKUP' ? 'selected' : '' ?>>Самовывоз</option></select><small>Нужно уточнить</small></label>
+      <?php if (!$isNew && $type === 'MANUAL' && ($draft['deliveryMethod'] ?? '') === 'PICKUP' && $card['payableKop'] === null): ?>
+        <span class="small muted">Заказ создан до автоскидки. Проверьте сумму сборки до скидки перед сохранением.</span>
+      <?php endif ?>
+      <div class="planner-fields-2">
+        <label class="field"><span data-build-label>Сумма букета, BYN</span><input class="input" name="total" value="<?= e($draft['total'] ?? '') ?>" inputmode="decimal"></label>
+        <label class="field planner-pickup-price" hidden>
+          <span>К оплате со скидкой <?= e($pickupPct) ?>%, BYN</span>
+          <input class="input" readonly data-pickup-payable placeholder="Рассчитается автоматически">
+        </label>
+        <label class="field planner-delivery-price"><span>Стоимость доставки, BYN</span><input class="input" name="deliveryPrice" value="<?= e($draft['deliveryPrice'] ?? '') ?>" inputmode="decimal"><small class="planner-delivery-price-hint">Обязательно для доставки, если букет дешевле 170 BYN</small></label>
+        <label class="field"><span>Предоплата, BYN</span><input class="input" name="prepayment" value="<?= e($draft['prepayment'] ?? '') ?>" inputmode="decimal" placeholder="Если была предоплата"></label>
+        <label class="row" style="gap: 8px; align-self: end; min-height: 46px"><input type="checkbox" name="paid" value="1" <?= !empty($draft['paid']) ? 'checked' : '' ?>> Оплачен</label>
+      </div>
+      <b class="planner-remaining" data-remaining aria-live="polite" hidden></b>
       <label class="field"><span>Что и в каком количестве собрать <small class="muted">· необязательно</small></span><textarea class="input" name="items" rows="5" placeholder="Оставьте пустым для стандартного заказа"><?= e($draft['items'] ?? '') ?></textarea></label>
     </section>
 
@@ -86,12 +102,6 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
         <label class="field"><span>Источник заказа</span><input class="input" name="source" value="<?= e($draft['source'] ?? '') ?>" placeholder="Flowwow, Instagram, сайт, телефон…" <?= Planner::isShop() ? 'readonly' : '' ?>></label>
         <label class="field"><span>Курьер / логист</span><input class="input" name="courier" value="<?= e($draft['courier'] ?? '') ?>" placeholder="Сергей, Яндекс, свой курьер…"></label>
       </div>
-      <div class="planner-fields-2">
-        <label class="field"><span>Сумма букета, BYN</span><input class="input" name="total" value="<?= e($draft['total'] ?? '') ?>" inputmode="decimal"></label>
-        <label class="field planner-delivery-price"><span>Стоимость доставки, BYN</span><input class="input" name="deliveryPrice" value="<?= e($draft['deliveryPrice'] ?? '') ?>" inputmode="decimal"><small class="planner-delivery-price-hint">Обязательно для доставки, если букет дешевле 170 BYN</small></label>
-        <label class="field"><span>Предоплата, BYN</span><input class="input" name="prepayment" value="<?= e($draft['prepayment'] ?? '') ?>" inputmode="decimal" placeholder="Если была предоплата"></label>
-        <label class="row" style="gap: 8px; align-self: end; min-height: 46px"><input type="checkbox" name="paid" value="1" <?= !empty($draft['paid']) ? 'checked' : '' ?>> Оплачен</label>
-      </div>
       <label class="field"><span>Текст открытки</span><textarea class="input" name="cardText" rows="3"><?= e($draft['cardText'] ?? '') ?></textarea></label>
       <label class="field"><span>Комментарий</span><textarea class="input" name="comment" rows="4"><?= e($draft['comment'] ?? '') ?></textarea></label>
       <?php if (!empty($draft['sourceText'])): ?><label class="field"><span>Исходный текст</span><textarea class="input" rows="7" readonly><?= e($draft['sourceText']) ?></textarea></label><?php endif ?>
@@ -106,9 +116,8 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
         <span><?= $card['method'] === 'PICKUP' ? 'Самовывоз' : 'Доставка' ?><?= $card['address'] ? ' · ' . e($card['address']) : '' ?></span>
         <?php if (!empty($draft['recipientName']) || !empty($draft['recipientPhone'])): ?><span><b>Получатель:</b> <?= e(trim(($draft['recipientName'] ?? '') . ' ' . ($draft['recipientPhone'] ?? ''))) ?></span><?php endif ?>
         <?php if (!empty($draft['customerName']) || !empty($draft['customerPhone'])): ?><span><b>Заказчик:</b> <?= e(trim(($draft['customerName'] ?? '') . ' ' . ($draft['customerPhone'] ?? ''))) ?></span><?php endif ?>
-        <?php if (($draft['total'] ?? '') !== ''): ?><span><b>Сумма:</b> <?= e($draft['total']) ?> BYN · <?= !empty($draft['paid']) ? 'оплачено' : 'не оплачено' ?></span><?php endif ?>
+        <?php if ($card['method'] === 'PICKUP' && $card['payableKop'] !== null): ?><span><b>После скидки:</b> <?= e(Money::format($card['payableKop'])) ?></span><?php endif ?>
         <?php if (($draft['deliveryPrice'] ?? '') !== ''): ?><span><b>Доставка:</b> <?= e($draft['deliveryPrice']) ?> BYN</span><?php endif ?>
-        <?php if (($draft['prepayment'] ?? '') !== ''): ?><span><b>Предоплата:</b> <?= e($draft['prepayment']) ?> BYN</span><?php endif ?>
         <?php if (!empty($draft['cardText'])): ?><span><b>Открытка:</b> <?= e($draft['cardText']) ?></span><?php endif ?>
         <?php if (!empty($draft['comment'])): ?><span><b>Комментарий:</b> <?= nl2br(e($draft['comment'])) ?></span><?php endif ?>
         <?php if (!empty($draft['source'])): ?><span><b>Источник:</b> <?= e($draft['source']) ?></span><?php endif ?>
@@ -134,16 +143,6 @@ $readyPhoto = (string) ($draft['readyPhoto'] ?? '');
       <div class="pill ok" style="align-self: flex-start">Заказ принят магазином</div>
     <?php endif ?>
     <?php if (!Planner::isShop() && Planner::validShop((string) $card['shop'])): ?><div class="planner-acceptance-state <?= empty($card['acceptedAt']) ? 'waiting' : 'accepted' ?>"><?= empty($card['acceptedAt']) ? 'Передан магазину · ещё не принят' : 'Передан и принят магазином' ?></div><?php endif ?>
-    <?php if (!Planner::isShop() || !empty($card['acceptedAt'])): ?>
-    <section class="card stack planner-status-panel" style="gap: 10px">
-      <b>Рабочий статус</b>
-      <form method="post" action="/admin/planner/status" class="row" style="gap: 8px; flex-wrap: wrap">
-        <?= Auth::csrfField() ?><input type="hidden" name="type" value="<?= e($type) ?>"><input type="hidden" name="id" value="<?= (int) $id ?>">
-        <select class="input" name="status"><?php foreach (Planner::STATUS as $code => $label): ?><option value="<?= $code ?>" <?= ($card['status'] ?? '') === $code ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach ?></select>
-        <button class="btn">Изменить статус</button>
-      </form>
-    </section>
-    <?php endif ?>
     <section class="card stack" style="gap: 10px">
       <b>История</b>
       <?php if (!$history): ?><span class="small muted">Изменений пока нет.</span><?php endif ?>

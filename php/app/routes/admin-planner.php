@@ -39,6 +39,13 @@ function planner_post_data(): array
     $prepaymentKop = $prepayment !== '' && preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $prepayment) ? (int) round((float) $prepayment * 100) : null;
     $deliveryPrice = str_replace(',', '.', Http::str('deliveryPrice', 30));
     $deliveryKop = $deliveryPrice !== '' && preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $deliveryPrice) ? (int) round((float) $deliveryPrice * 100) : null;
+    if (($total !== '' && $totalKop === null) || ($prepayment !== '' && $prepaymentKop === null)) {
+        Http::abort(400, 'Проверьте сумму сборки и предоплату.');
+    }
+    if ($method === 'PICKUP') {
+        if ($totalKop === null) Http::abort(400, 'Укажите сумму, на которую собираем букет.');
+        $deliveryKop = null;
+    }
     $photos = Db::fromJson(Http::str('photos', 10000), []);
     if (!is_array($photos)) $photos = [];
     $photos = array_values(array_slice(array_unique(array_filter($photos, function ($photo) {
@@ -127,6 +134,7 @@ Http::get('/admin/planner', function () {
         'selectedDate' => $date, 'shop' => $shop, 'status' => $status, 'method' => $method,
         'shops' => Settings::get('delivery')['shops'], 'today' => $today, 'canEdit' => Planner::canCreate(),
         'tableFrom' => $tableFrom, 'tableTo' => $tableTo,
+        'scripts' => admin_scripts('planner-status.js'),
     ]);
 });
 
@@ -144,7 +152,7 @@ Http::get('/admin/planner/new', function () {
         'title' => 'Новый заказ', 'mode' => $mode, 'draft' => $draft, 'saveKey' => planner_uuid(),
         'shops' => Settings::get('delivery')['shops'], 'isNew' => true, 'type' => 'MANUAL', 'id' => 0,
         'history' => [], 'autoPhoto' => '', 'canEdit' => true,
-        'scripts' => admin_scripts('admin-planner.js'),
+        'scripts' => admin_scripts('planner-status.js', 'admin-planner.js'),
     ]);
 });
 
@@ -164,6 +172,8 @@ Http::post('/admin/planner/manual/save', function () {
     if ($id > 0 && !Planner::canEdit()) Http::abort(403);
     Auth::checkCsrf();
     $data = planner_post_data();
+    $data['pickupPayableKop'] = $data['deliveryMethod'] === 'PICKUP' && $data['totalKop'] !== null
+        ? Planner::pickupPayable($data['totalKop']) : null;
     if (Planner::isShop()) {
         $data['shop'] = Planner::shopScope();
         $data['source'] = 'Заказ магазина';
@@ -201,13 +211,17 @@ Http::post('/admin/planner/manual/save', function () {
         Planner::history('MANUAL', $id, 'created', 'Заказ создан');
     } else {
         $old = Db::one('SELECT * FROM planner_orders WHERE id = ?', [$id]) ?? Http::abort(404);
+        if ($data['deliveryMethod'] === 'PICKUP' && $old['deliveryMethod'] === 'PICKUP'
+            && $data['totalKop'] === (int) $old['totalKop'] && $old['pickupPayableKop'] !== null) {
+            $data['pickupPayableKop'] = $old['pickupPayableKop'];
+        }
         if ($old['shop'] !== $data['shop']) {
             $data['shopAcceptedAt'] = null;
             $data['shopAcceptedByUserId'] = null;
         }
         $changes = planner_changed($old, $data, [
             'executionDate' => 'Дата', 'executionTime' => 'Время', 'shop' => 'Филиал', 'deliveryMethod' => 'Получение',
-            'items' => 'Что собрать', 'address' => 'Адрес', 'photos' => 'Фото', 'totalKop' => 'Сумма букета',
+            'items' => 'Что собрать', 'address' => 'Адрес', 'photos' => 'Фото', 'totalKop' => 'Сумма букета', 'pickupPayableKop' => 'После скидки',
             'deliveryKop' => 'Стоимость доставки', 'prepaymentKop' => 'Предоплата', 'comment' => 'Комментарий',
             'source' => 'Источник заказа', 'courier' => 'Курьер / логист',
         ]);
@@ -235,7 +249,7 @@ Http::get('/admin/planner/manual/{id}', function (string $id) {
         'title' => 'Заказ ' . $order['card']['number'], 'mode' => 'manual', 'draft' => $draft, 'saveKey' => $r['saveKey'],
         'shops' => Settings::get('delivery')['shops'], 'isNew' => false, 'type' => 'MANUAL', 'id' => (int) $id,
         'history' => Planner::historyRows('MANUAL', (int) $id), 'autoPhoto' => '', 'canEdit' => Planner::canEdit(),
-        'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'), 'backUrl' => planner_back_url(),
+        'card' => $order['card'], 'scripts' => admin_scripts('planner-status.js', 'admin-planner.js'), 'backUrl' => planner_back_url(),
     ]);
 });
 
@@ -257,7 +271,7 @@ Http::get('/admin/planner/site/{id}', function (string $id) {
         'title' => 'Заказ № ' . $r['number'], 'mode' => 'manual', 'draft' => $draft, 'saveKey' => '',
         'shops' => Settings::get('delivery')['shops'], 'isNew' => false, 'type' => 'SITE', 'id' => (int) $id,
         'history' => Planner::historyRows('SITE', (int) $id), 'autoPhoto' => Planner::siteProductPhoto((int) $id),
-        'canEdit' => Planner::canEdit(), 'card' => $order['card'], 'scripts' => admin_scripts('admin-planner.js'), 'backUrl' => planner_back_url(),
+        'canEdit' => Planner::canEdit(), 'card' => $order['card'], 'scripts' => admin_scripts('planner-status.js', 'admin-planner.js'), 'backUrl' => planner_back_url(),
     ]);
 });
 
@@ -285,10 +299,14 @@ Http::post('/admin/planner/site/save', function () {
         'recipientName' => $data['recipientName'], 'recipientPhone' => $data['recipientPhone'], 'address' => $data['address'],
         'paid' => $data['paid'], 'prepaymentKop' => $data['prepaymentKop'], 'cardText' => $data['cardText'], 'comment' => $data['comment'],
     ];
-    if ($data['totalKop'] !== null) {
-        $new['itemsKop'] = $data['totalKop'];
-        $new['deliveryKop'] = $data['deliveryKop'] ?? 0;
-        $new['totalKop'] = max(0, $new['itemsKop'] - (int) $old['discountKop']) + $new['deliveryKop'];
+    $pickup = $new['deliveryMethod'] === 'PICKUP';
+    if ($data['totalKop'] !== null || $new['deliveryMethod'] !== $old['deliveryMethod']) {
+        $new['itemsKop'] = $data['totalKop'] ?? (int) $old['itemsKop'];
+        $new['deliveryKop'] = $pickup ? 0 : ($data['deliveryKop'] ?? 0);
+        $unchanged = $old['deliveryMethod'] === $new['deliveryMethod'] && (int) $old['itemsKop'] === $new['itemsKop'];
+        $new['discountKop'] = $unchanged ? (int) $old['discountKop']
+            : ($pickup ? Delivery::pickupDiscountKop($new['itemsKop'], Settings::get('delivery')) : 0);
+        $new['totalKop'] = max(0, $new['itemsKop'] - $new['discountKop']) + $new['deliveryKop'];
     }
     if ($old['shop'] !== $new['shop']) {
         $new['shopAcceptedAt'] = null;
@@ -325,16 +343,33 @@ Http::post('/admin/planner/status', function () {
     $id = (int) Http::str('id');
     $status = Http::str('status', 30);
     if (!in_array($type, ['SITE', 'MANUAL'], true) || !array_key_exists($status, Planner::STATUS)) Http::abort(400);
-    $order = Planner::get($type, $id) ?? Http::abort(404); // здесь же проверка филиала по прямой ссылке
-    $old = $order['row']['status'];
-    if ($old !== $status) {
-        if ($type === 'SITE') {
-            Db::exec('UPDATE orders SET status = ?, paid = IF(? = \'DONE\', 1, paid) WHERE id = ?', [$status, $status, $id]);
-        } else {
-            Db::exec('UPDATE planner_orders SET status = ? WHERE id = ?', [$status, $id]);
+    $quick = isset($_POST['quick']);
+    $updated = Db::tx(function () use ($type, $id, $status, $quick) {
+        $table = $type === 'SITE' ? 'orders' : 'planner_orders';
+        Db::value("SELECT id FROM $table WHERE id = ? FOR UPDATE", [$id]);
+        $order = Planner::get($type, $id) ?? Http::abort(404);
+        $card = $order['card'];
+        if (Planner::isShop() && empty($card['acceptedAt'])) Http::abort(403);
+        $old = $card['status'];
+        if ($quick && Http::str('previous', 30) !== $old) {
+            Http::json(['ok' => false, 'error' => 'Статус уже изменился. Обновите список.'], 409);
         }
-        Planner::history($type, $id, 'status', 'Статус: ' . Planner::STATUS[$status], ['Статус' => ['before' => $old, 'after' => $status]]);
-    }
+        if ($old !== $status) {
+            if ($type === 'SITE') {
+                Db::exec("UPDATE orders SET status = ?, paid = IF(? = 'DONE', 1, paid) WHERE id = ?", [$status, $status, $id]);
+                if ($status === 'DONE') $card['paid'] = true;
+            } else {
+                Db::exec('UPDATE planner_orders SET status = ? WHERE id = ?', [$status, $id]);
+            }
+            Planner::history($type, $id, 'status', 'Статус: ' . Planner::STATUS[$status], ['Статус' => ['before' => $old, 'after' => $status]]);
+        }
+        $card['status'] = $status;
+        return $card;
+    });
+    if ($quick) Http::json([
+        'ok' => true, 'status' => $status, 'sortKey' => Planner::queueKey($updated),
+        'payment' => View::render('admin/_planner-payment', ['card' => $updated]),
+    ]);
     Http::redirect(($type === 'SITE' ? '/admin/planner/site/' : '/admin/planner/manual/') . $id);
 });
 
