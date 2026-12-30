@@ -1,4 +1,27 @@
 (function () {
+  var orders = document.querySelectorAll("[data-queue][data-start]");
+  function updateDeadline(row, now) {
+    var badge = row.querySelector(".planner-deadline");
+    if (!badge) return;
+    var minutes = Math.ceil((Number(row.dataset.start) * 1000 - now) / 60000);
+    var urgent = row.classList.contains("status-CONFIRMED") && !!row.dataset.start && minutes <= 60;
+    row.classList.toggle("planner-urgent", urgent);
+    badge.hidden = !urgent;
+    var text = !urgent ? "" : minutes > 0 ? "Осталось " + minutes + " мин" : "Срок наступил";
+    if (badge.textContent !== text) badge.textContent = text;
+  }
+
+  function refreshDeadlines() {
+    var now = Date.now();
+    orders.forEach(function (row) { updateDeadline(row, now); });
+  }
+  if (orders.length) {
+    refreshDeadlines();
+    setInterval(refreshDeadlines, 15000);
+    document.addEventListener("visibilitychange", refreshDeadlines);
+    window.addEventListener("pageshow", refreshDeadlines);
+  }
+
   document.querySelectorAll(".planner-quick").forEach(function (form) {
     var select = form.elements.status;
     var message = form.querySelector("[role=status]");
@@ -40,6 +63,7 @@
           row.classList.remove("status-" + previous);
           row.classList.add("status-" + status);
           row.dataset.queue = result.sortKey;
+          updateDeadline(row, Date.now());
           if (new URLSearchParams(location.search).get("status") ||
               (row.matches("article") && (previous === "CANCELLED" || status === "CANCELLED"))) {
             location.reload();

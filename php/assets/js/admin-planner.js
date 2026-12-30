@@ -152,7 +152,13 @@
     payable.value = pickup && amount !== null ? money(price) : "";
     remaining.hidden = !pickup || amount === null || advance === null;
     var due = form.elements.paid.checked ? 0 : Math.max(0, price - advance);
-    remaining.textContent = "Взять с клиента: " + money(due) + " BYN";
+    remaining.textContent = due > 0
+      ? "Взять с клиента: " + money(due) + " BYN"
+      : "Оплачено: " + money(Math.max(price, advance)) + " BYN · Доплата не нужна";
+    if (advance > price) {
+      remaining.textContent += ". Внесено на " + money(advance - price) + " BYN больше суммы со скидкой.";
+    }
+    remaining.classList.toggle("settled", due === 0 && advance <= price);
 
     var shopDelivery = form && form.dataset.shopForm === "1" && method && method.value === "DELIVERY";
     if (bouquetTotal) bouquetTotal.required = pickup || !!shopDelivery;

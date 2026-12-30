@@ -1,5 +1,5 @@
 <?php $dateLabel = planner_date($card['date']); $awaitingAcceptance = Planner::isShop() && empty($card['acceptedAt']) && $card['status'] === 'CONFIRMED'; ?>
-<article data-queue="<?= e(Planner::queueKey($card)) ?>" class="planner-card status-<?= e($card['status']) ?> <?= $card['changedAt'] ? 'changed' : '' ?> <?= $awaitingAcceptance ? 'awaiting-acceptance' : '' ?>">
+<article data-queue="<?= e(Planner::queueKey($card)) ?>" data-start="<?= e(Planner::startsAt($card)) ?>" class="planner-card status-<?= e($card['status']) ?> <?= $card['changedAt'] ? 'changed' : '' ?> <?= $awaitingAcceptance ? 'awaiting-acceptance' : '' ?>">
   <a href="<?= e($card['href']) ?>" class="planner-card-photo" aria-label="Открыть заказ <?= e($card['number']) ?>">
     <?php if ($card['photo']): ?><img src="<?= e(Uploads::url($card['photo'])) ?>" alt="Фото, что собираем"><?php else: ?><span>Фото<br>не добавлено</span><?php endif ?>
   </a>
@@ -12,7 +12,7 @@
       </div>
     <?php endif ?>
     <div class="planner-card-top">
-      <a href="<?= e($card['href']) ?>"><span>№<?= e($card['number']) ?></span><strong><?= e($card['time'] ?: 'Без времени') ?></strong></a>
+      <a href="<?= e($card['href']) ?>"><span>№<?= e($card['number']) ?></span><strong><?= e($card['time'] ?: 'Без времени') ?></strong><small class="planner-deadline" hidden></small></a>
       <?php require __DIR__ . '/_planner-status.php'; ?>
       <?php if ($card['changedAt']): ?><span class="planner-changed">Изменён</span><?php endif ?>
     </div>

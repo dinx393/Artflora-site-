@@ -19,6 +19,7 @@
   --river: 20px; /* одинаковые промежутки между блоками */
 }
 
+.planner-remaining.settled { color:#225a32; }
 
 .ribbon-delivery { white-space: normal; text-align: center; line-height: 1.35; }
 .ribbon-delivery a { display: block; color: inherit; font-weight: 800; }
@@ -659,8 +660,6 @@ tr.dragging { opacity: .45; }
 .planner-dispatch-table td { max-width: 240px; padding: 11px 10px; vertical-align: top; border-bottom: 1px solid var(--line-soft); line-height: 1.4; }
 .planner-dispatch-table tbody tr { cursor: pointer; transition: background .12s; }
 .planner-dispatch-table tbody tr:hover, .planner-dispatch-table tbody tr:focus { background: #fff8f9; outline: none; }
-.planner-dispatch-table tbody tr.status-ASSEMBLED { background: #effaf1; }
-.planner-dispatch-table tbody tr.status-CANCELLED { opacity: .55; }
 .planner-table-tag, .planner-table-accept, .planner-table-paid { display: inline-block; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .planner-table-tag.source { background: #f4e8f1; color: #86406d; }
 .planner-table-tag.method { margin-bottom: 5px; background: #e8f0fa; color: #32658d; }
@@ -705,15 +704,8 @@ tr.dragging { opacity: .45; }
 .planner-card-main > b { font-size: 19px; }
 .planner-items { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .planner-changed { align-self: flex-start; background: #fff0c7; color: #7b5100; padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
-.planner-card.status-ASSEMBLED { background: #effaf1; border-color: #67ad75; box-shadow: 0 7px 22px rgba(45, 130, 66, .17); }
-.planner-card.status-ASSEMBLED .planner-card-photo { background: #dff3e3; }
-.planner-card.status-ASSEMBLED .planner-card-top strong { color: #24733a; }
 .planner-status-big.status-ASSEMBLED { background: #dff3e3; color: #24733a; box-shadow: 0 0 0 1px #8bc797 inset; }
 .planner-card.status-PHOTO_SENT .planner-card-top strong { color: #7253a5; }
-.planner-card.status-ON_THE_WAY .planner-card-top strong { color: #176b91; }
-.planner-card.status-DONE { opacity: .72; }
-.planner-card.status-DONE .planner-card-top strong { color: #17826d; }
-.planner-card.status-CANCELLED { opacity: .55; }
 .planner-card.awaiting-acceptance { border: 2px solid #c62828; box-shadow: 0 8px 24px rgba(198, 40, 40, .14); }
 .planner-card.awaiting-acceptance .planner-card-photo { background: #fff0f0; }
 .planner-accept-alert { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 12px 14px; margin: -4px -6px 12px; border-radius: 13px; background: #fde4e4; color: #9d1717; }
@@ -1037,6 +1029,45 @@ tr.dragging { opacity: .45; }
 .seo-block p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
 .seo-block p a { color: inherit; text-decoration: underline; }
 
+/* Статус задаёт цвет карточки и строки диспетчера. */
+[data-queue].status-ASSEMBLED {
+  --order-bg:#eaf9eb; --order-edge:#65af75; --order-ink:#18572d; --order-tint:#d3f0d9;
+}
+[data-queue].status-ON_THE_WAY {
+  --order-bg:#e4f5ff; --order-edge:#53addb; --order-ink:#095783; --order-tint:#c5eaff;
+}
+[data-queue].planner-urgent {
+  --order-bg:#ffe6ee; --order-edge:#d31259; --order-ink:#a00d43; --order-tint:#ffcddd;
+}
+[data-queue]:is(.status-DONE,.status-CANCELLED) {
+  --order-bg:#f5f5f4; --order-edge:#c9c9c6; --order-ink:#505756; --order-tint:#e7e8e6;
+  filter:grayscale(.9);
+}
+.planner-card:is(.status-DONE,.status-CANCELLED) .planner-card-photo { opacity:.52; }
+.planner-card:is(.status-DONE,.status-CANCELLED) .planner-card-main,
+.planner-dispatch-table tbody tr:is(.status-DONE,.status-CANCELLED) td { color:#686869; }
+.planner-card:is(.status-ASSEMBLED,.status-ON_THE_WAY,.status-DONE,.status-CANCELLED,.planner-urgent) {
+  background:var(--order-bg); border-color:var(--order-edge); box-shadow:inset 4px 0 var(--order-edge);
+}
+.planner-card.planner-urgent { border-width:2px; box-shadow:0 4px 16px #d3125926; }
+.planner-card[data-queue] .planner-card-photo { background:var(--order-tint,var(--blush)); }
+.planner-card[data-queue] .planner-card-top strong { color:var(--order-ink,var(--cherry)); }
+.planner-dispatch-table tbody tr[data-queue]:is(.status-ASSEMBLED,.status-ON_THE_WAY,.status-DONE,.status-CANCELLED,.planner-urgent) {
+  background:var(--order-bg); box-shadow:inset 5px 0 var(--order-edge);
+}
+.planner-dispatch-table tbody tr[data-queue]:is(:hover,:focus-visible) { outline:2px solid var(--order-edge,var(--cherry)); outline-offset:-2px; }
+.planner-deadline:not([hidden]) {
+  display:block; width:fit-content; margin-top:4px; padding:4px 9px; border-radius:8px;
+  font-size:13px; font-weight:800; line-height:1.35; color:white; background:#b40a4b;
+}
+.planner-quick:is([data-previous="ASSEMBLED"],[data-previous="ON_THE_WAY"],[data-previous="DONE"],[data-previous="CANCELLED"]) select,
+.planner-urgent .planner-quick select {
+  background:var(--order-tint); color:var(--order-ink);
+}
+.planner-quick[data-previous="ASSEMBLED"] { --order-ink:#18572d; --order-tint:#d3f0d9; }
+.planner-quick[data-previous="ON_THE_WAY"] { --order-ink:#095783; --order-tint:#c5eaff; }
+.planner-quick:is([data-previous="DONE"],[data-previous="CANCELLED"]) { --order-ink:#505756; --order-tint:#e7e8e6; }
+
 /* Рабочий список флориста */
 .planner-quick { max-width:100%; min-width:0; }
 .planner-quick select {
@@ -1049,11 +1080,7 @@ tr.dragging { opacity: .45; }
 .planner-quick select:focus-visible { outline:2px solid var(--cherry); }
 .planner-quick select:disabled { cursor:progress; }
 .planner-quick small:not(:empty) { display:block; margin:3px 6px; color:var(--cherry); }
-.planner-quick[data-previous="ASSEMBLED"] select { color:#18572d; background:#dcf4df; }
 .planner-quick[data-previous="PHOTO_SENT"] select { color:#664391; background:#f2ebff; }
-.planner-quick[data-previous="ON_THE_WAY"] select { color:#12537c; background:#e4f4ff; }
-.planner-quick[data-previous="DONE"] select { color:#126451; background:#dff6ee; }
-.planner-quick[data-previous="CANCELLED"] select { color:#93243c; background:#fce4e7; }
 .planner-card-top { align-items:center; flex-wrap:wrap; }
 .planner-card-top strong { font-variant-numeric:tabular-nums; }
 .planner-card-top a { margin-right:auto; }
@@ -1067,8 +1094,6 @@ tr.dragging { opacity: .45; }
 .planner-payment .advance b { color:#233e77; }
 .planner-payment .settled { background:#e2f5e7; color:#225a32; }
 .planner-payment .settled b { color:inherit; }
-.planner-card.status-DONE, .planner-card.status-CANCELLED { opacity:1; }
-.planner-card.status-DONE .planner-card-main, .planner-card.status-CANCELLED .planner-card-main { color:var(--muted); }
 .planner-edit-form [hidden] { display:none !important; }
 .planner-pickup-price input { font-weight:800; background:#edf8ed; color:#235d34; }
 .planner-remaining { font-size:20px; color:var(--cherry); }

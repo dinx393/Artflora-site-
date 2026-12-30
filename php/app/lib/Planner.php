@@ -190,6 +190,19 @@ final class Planner
         return $cards;
     }
 
+    private static function startTime(?string $slot): ?string
+    {
+        if (!preg_match('/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/u', (string) $slot, $match)) return null;
+        return sprintf('%02d:%02d', $match[1], $match[2]);
+    }
+
+    public static function startsAt(array $card): ?int
+    {
+        $time = self::startTime($card['time']);
+        if (!$card['date'] || !$time) return null;
+        return (new DateTimeImmutable($card['date'] . ' ' . $time, new DateTimeZone('Europe/Minsk')))->getTimestamp();
+    }
+
     public static function queueKey(array $card): string
     {
         $priority = match ($card['status']) {
@@ -198,10 +211,7 @@ final class Planner
             'ASSEMBLED', 'PHOTO_SENT', 'ON_THE_WAY' => 1,
             default => 0,
         };
-        $time = '99:99';
-        if (preg_match('/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/u', (string) $card['time'], $m)) {
-            $time = sprintf('%02d:%02d', $m[1], $m[2]);
-        }
+        $time = self::startTime($card['time']) ?? '99:99';
         return implode('|', [$priority, $card['date'] ?: '9999-12-31', $time, $card['type'], sprintf('%010d', $card['id'])]);
     }
 

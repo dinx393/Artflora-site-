@@ -1,5 +1,21 @@
 <?php
 
+test('в оплате показываем внесённую сумму, а не нулевой остаток', function () {
+    $order = ['status' => 'CONFIRMED', 'paid' => true, 'bouquetKop' => 30000, 'payableKop' => 27000, 'prepaymentKop' => 30000];
+    $summary = fn ($changes) => View::render('admin/_planner-payment', ['card' => $changes + $order]);
+    contains($summary([]), 'Оплачено<b>300 BYN</b>Доплата не нужна');
+    ok(!str_contains($summary([]), 'Оплачено<b>0 BYN</b>'));
+    contains($summary(['prepaymentKop' => null]), 'Оплачено<b>270 BYN</b>');
+    contains($summary(['paid' => false, 'prepaymentKop' => 5000]), 'Взять с клиента<b>220 BYN</b>');
+    contains($summary(['paid' => false, 'prepaymentKop' => 27000]), 'Оплачено<b>270 BYN</b>');
+});
+test('срок сборки по Минску берётся из начала интервала, без времени нет таймера', function () {
+    $day = ['date' => '2027-01-01'];
+    eq(Planner::startsAt($day + ['time' => '12:30–13:30']), strtotime('2027-01-01T09:30:00Z'));
+    eq(Planner::startsAt($day + ['time' => 'к 9.05']), strtotime('2027-01-01T06:05:00Z'));
+    eq(Planner::startsAt($day + ['time' => 'уточнить']), null);
+    eq(Planner::startsAt(['date' => null, 'time' => '12:00']), null);
+});
 test('очередь: сначала к сборке по началу интервала, затем собранные, в конце доставленные', function () {
     $cases = [
         ['DONE', '8:30', '2026-12-29'], ['ASSEMBLED', '9:30', '2026-12-29'],
