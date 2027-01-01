@@ -38,3 +38,16 @@ test('при выключенном сезоне зимняя отметка з�
     eq(Season::protectSections(['roses', 'newyear'], ['mono'], false), ['roses']);
     eq(Season::protectSections(['roses', 'newyear'], [], true), ['roses', 'newyear']);
 });
+
+group('Оформление сайта: сезонные подборки');
+test('Ранункулюсы попадают в подборку по составу и названию', function () {
+    eq(Season::matches(['name' => 'Облако', 'flowerNames' => ['Роза', 'Ранункулюс']], 'ranunculus', null), true);
+    eq(Season::matches(['name' => 'Коралловые ранункулюсы'], 'ranunculus', null), true);
+    eq(Season::matches(['name' => 'Розы'], 'ranunculus', null), false);
+});
+test('Для 14 февраля учитывается повод, при ручном выборе — только выбранные букеты', function () {
+    $bouquet = ['id' => 17, 'name' => 'Розы', 'occasions' => ['love']];
+    eq(Season::matches($bouquet, 'valentine', null), true);
+    eq(Season::matches($bouquet, 'valentine', array_flip([23])), false);
+    eq(Season::matches($bouquet, 'ranunculus', array_flip([17])), true);
+});

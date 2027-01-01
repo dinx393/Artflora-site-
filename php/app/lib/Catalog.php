@@ -311,6 +311,14 @@ final class Catalog
     {
         $q = mb_strtolower(trim($f['q'] ?? ''));
         if (($f['occasion'] ?? null) !== 'wedding') $list = self::general($list);
+        $section = $f['section'] ?? '';
+        if (isset(Season::EDITIONS[$section])) {
+            if (Season::design() !== $section) return [];
+            $ids = Season::cfg()['picks'][$section] ?? null;
+            $selection = $ids === null ? null : array_flip($ids);
+            $list = array_filter($list, fn ($b) => Season::matches($b, $section, $selection));
+            unset($f['section']);
+        }
         return array_values(array_filter($list, function ($b) use ($f, $q) {
             if (!empty($f['occasion']) && !in_array($f['occasion'], $b['occasions'], true)) return false;
             if (!empty($f['colors']) && !array_intersect($f['colors'], $b['colors'])) return false;

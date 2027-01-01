@@ -61,3 +61,61 @@
     save();
   });
 })();
+
+(function () {
+  var form = document.querySelector('form[action="/admin/season"]');
+  if (form) {
+    var panels = form.querySelectorAll("[data-look]");
+    function choose() {
+      panels.forEach(function (panel) {
+        panel.hidden = panel.disabled = panel.dataset.look !== form.elements.design.value;
+      });
+    }
+    form.addEventListener("change", choose);
+    choose();
+    panels.forEach(function (panel) {
+      var search = panel.querySelector("[data-find]");
+      if (!search) return;
+      var rows = Array.from(panel.querySelectorAll("[data-auto]"));
+      var ids = panel.querySelector("[name=picks]");
+      var mode = panel.querySelector("[name=selection]");
+      function update() {
+        var manual = panel.querySelector("input[type=radio]:checked").value === "manual";
+        mode.value = manual ? "manual" : "auto";
+        search.hidden = !manual;
+        panel.querySelector("[data-rule]").hidden = manual;
+        var chosen = new Set(JSON.parse(ids.value));
+        var count = 0;
+        var needle = search.value.trim().toLowerCase();
+        rows.forEach(function (row) {
+          var box = row.querySelector("input");
+          box.hidden = !manual;
+          box.checked = manual ? chosen.has(Number(box.value)) : row.dataset.auto === "1";
+          row.hidden = manual ? !row.dataset.name.toLowerCase().includes(needle) : !box.checked;
+          if (box.checked) count++;
+        });
+        panel.querySelector("[data-count]").textContent = "Букетов на витрине: " + count;
+        panel.querySelector("[data-empty]").hidden = count > 0;
+      }
+      panel.addEventListener("change", function (event) {
+        if (event.target.type === "checkbox") {
+          ids.value = JSON.stringify(rows.filter(function (r) { return r.querySelector("input").checked; })
+            .map(function (r) { return Number(r.querySelector("input").value); }));
+        } else if (event.target.value === "manual" && ids.value === "[]") {
+          ids.value = JSON.stringify(rows.filter(function (r) { return r.dataset.auto === "1"; })
+            .map(function (r) { return Number(r.querySelector("input").value); }));
+        }
+        update();
+      });
+      search.addEventListener("input", update);
+      form.addEventListener("submit", function (event) {
+        if (!panel.disabled && mode.value === "manual" && ids.value === "[]") {
+          event.preventDefault();
+          search.focus();
+          panel.querySelector("[data-count]").textContent = "Отметьте хотя бы один букет";
+        }
+      });
+      update();
+    });
+  }
+})();

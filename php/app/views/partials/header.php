@@ -65,7 +65,7 @@ $blank = fn (string $href) => str_starts_with($href, 'https://') ? ' target="_bl
       <?= View::render('partials/cart-link') ?>
     </div>
     <nav class="nav" aria-label="Разделы">
-      <?php if ($season): ?><a href="/catalog/<?= e($season['slug']) ?>" class="nav-season"><?= Icons::get('snowflake', 14) ?><?= e($season['label']) ?></a><?php endif ?>
+      <?php if ($season): ?><a href="/catalog/<?= e($season['slug']) ?>" class="nav-season"><?= Season::symbol(14) ?><?= e($season['label']) ?></a><?php endif ?>
       <a href="/catalog">Букеты</a>
       <a href="/catalog/avtorskie-bukety">Авторские</a>
       <a href="/catalog/monobukety">Монобукеты</a>
@@ -94,7 +94,7 @@ $blank = fn (string $href) => str_starts_with($href, 'https://') ? ' target="_bl
       <input id="mq" name="q" type="search" placeholder="Розы, хризантемы, маме…">
     </form>
     <nav class="mmenu-nav" aria-label="Разделы">
-      <?php if ($season): ?><a href="/catalog/<?= e($season['slug']) ?>" class="mmenu-season"><span class="row" style="gap: 10px; font-family: inherit; font-size: inherit"><?= Icons::get('snowflake', 20) ?><?= e($season['label']) ?></span><span aria-hidden="true">→</span></a><?php endif ?>
+      <?php if ($season): ?><a href="/catalog/<?= e($season['slug']) ?>" class="mmenu-season"><span class="row" style="gap: 10px; font-family: inherit; font-size: inherit"><?= Season::symbol(20) ?><?= e($season['label']) ?></span><span aria-hidden="true">→</span></a><?php endif ?>
       <a href="/catalog">Букеты<span aria-hidden="true">→</span></a>
       <div class="mmenu-group">
         <span>По поводу</span>

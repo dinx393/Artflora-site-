@@ -24,7 +24,7 @@ $sections = [
     ['Поштучно', [], '/single'],
 ];
 // Сезонный раздел «Зимнее настроение» / «Новый год» — первым и с акцентом, пока он включён в админке (Season)
-if (Season::sectionOn()) array_unshift($sections, [Season::current()['label'], ['section' => Season::SECTION], null, 'chip-season']);
+if (Season::sectionOn()) array_unshift($sections, [Season::current()['label'], ['section' => Season::sectionKey()], null, 'chip-season']);
 $val = fn (string $k) => $sp[$k] ?? null;
 $shown = max($pageSize, (int) floor((float) ($sp['n'] ?? 0)));
 $minDelivery = Money::format(Delivery::minKop($delivery));
@@ -65,7 +65,7 @@ $f = fn (array $patch) => e($href($sp, $patch));
       <a href="/catalog" class="chip <?= $allBouquets ? 'on' : '' ?>">Все букеты</a>
       <?php foreach ($sections as $c): ?>
         <?php if (isset($c[3])): $on = $isOn($sp, $c[1]) ?>
-          <a href="<?= $on ? '/catalog' : e($href([], $c[1])) ?>" class="chip <?= e($c[3]) ?> <?= $on ? 'on' : '' ?>"><?= Icons::get('snowflake', 16) ?><?= e($c[0]) ?></a>
+          <a href="<?= $on ? '/catalog' : e($href([], $c[1])) ?>" class="chip <?= e($c[3]) ?> <?= $on ? 'on' : '' ?>"><?= Season::symbol(16) ?><?= e($c[0]) ?></a>
         <?php elseif (isset($c[2])): ?>
           <a href="<?= e($c[2]) ?>" class="chip"><?= e($c[0]) ?></a>
         <?php else: $on = $isOn($sp, $c[1]) ?>
@@ -179,6 +179,12 @@ $f = fn (array $patch) => e($href($sp, $patch));
           <span class="small muted">Показано <?= $shown ?> из <?= count($list) ?></span>
         </div>
       <?php endif ?>
+    <?php elseif (isset(Season::EDITIONS[$val('section') ?? '']) && !$activeFilters && !$val('q')): ?>
+      <div class="empty panel">
+        <h2 class="h2">Соберём букет для вас</h2>
+        <p class="muted">Напишите, на какую дату нужен букет. Флорист уточнит наличие цветов и пришлёт фото вариантов.</p>
+        <a href="<?= e($shop['telegram']) ?>" class="btn" target="_blank" rel="noopener">Написать флористу</a>
+      </div>
     <?php elseif ($val('q')): ?>
       <div class="empty panel">
         <h2 class="h2">По запросу «<?= e($val('q')) ?>» ничего нет</h2>

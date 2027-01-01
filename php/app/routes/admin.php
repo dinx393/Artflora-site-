@@ -1191,7 +1191,7 @@ Http::post('/admin/settings/test-email', function () {
     Http::json(Notify::sendTestEmail(implode(', ', $list)));
 });
 
-// Новый год (решение владельца 2026-11-12): новогоднее оформление и сезонный раздел включаются здесь, основной дизайн не меняется (Season)
+// Единый переключатель тем и подборок.
 Http::get('/admin/season', function () {
     Auth::requireAdmin('settings');
     $marked = array_values(array_filter(Db::all("SELECT id, name, enabled, sections, photos, photoFocus FROM bouquets ORDER BY sortOrder, name"),
@@ -1205,7 +1205,8 @@ Http::get('/admin/season', function () {
         ];
     }, Season::orderBouquets($marked));
     return admin_page('season', [
-        'title' => 'Новый год', 'cfg' => Season::cfg(), 'marked' => $marked, 'saved' => isset($_GET['saved']),
+        'title' => 'Оформление сайта', 'cfg' => Season::cfg(),
+        'choices' => Catalog::general(Catalog::visible()), 'marked' => $marked, 'saved' => isset($_GET['saved']),
         'scripts' => admin_scripts('admin-season.js'),
     ]);
 });
@@ -1214,11 +1215,34 @@ Http::post('/admin/season', function () {
     Auth::requireAdmin('settings');
     Auth::checkCsrf();
     $cfg = Season::cfg();
-    foreach (['theme', 'snow', 'garland', 'section'] as $k) $cfg[$k] = !empty($_POST[$k]);
-    // Дата смены «Зимнее настроение» → «Новый год»: из поля даты (2026-12-25) берём месяц и день
-    $d = (string) ($_POST['switchDate'] ?? '');
-    if (preg_match('/^\d{4}-(\d\d-\d\d)$/', $d, $m)) $cfg['switchDate'] = $m[1];
-    foreach (['hours31', 'hours1'] as $k) $cfg[$k] = mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 40);
+    $design = Http::str('design', 32);
+    if (!isset(Season::DESIGNS[$design])) Http::abort(400, 'Выберите оформление сайта.');
+    $cfg['design'] = $design;
+    $cfg['theme'] = $design === 'newyear';
+    if (isset(Season::EDITIONS[$design])) {
+        $mode = Http::str('selection', 12);
+        if ($mode === 'auto') {
+            unset($cfg['picks'][$design]);
+        } elseif ($mode === 'manual') {
+            $ids = Db::fromJson(Http::str('picks', 50000), null);
+            if (!is_array($ids) || !array_is_list($ids) || !$ids || array_filter($ids, fn ($id) => !is_int($id) || $id < 1)) {
+                Http::abort(400, 'Выберите хотя бы один букет или включите автоматический подбор.');
+            }
+            $valid = array_map('intval', array_column(Db::all('SELECT id FROM bouquets'), 'id'));
+            $selected = array_values(array_unique(array_intersect($ids, $valid)));
+            if (!$selected) Http::abort(400, 'Букеты удалены. Обновите страницу и выберите заново.');
+            $cfg['picks'][$design] = $selected;
+        } else {
+            Http::abort(400, 'Проверьте способ подбора букетов.');
+        }
+    }
+    if ($cfg['theme']) {
+        foreach (['snow', 'garland', 'section'] as $k) $cfg[$k] = !empty($_POST[$k]);
+        // Дата смены «Зимнее настроение» → «Новый год»: из поля даты (2026-12-25) берём месяц и день
+        $d = (string) ($_POST['switchDate'] ?? '');
+        if (preg_match('/^\d{4}-(\d\d-\d\d)$/', $d, $m)) $cfg['switchDate'] = $m[1];
+        foreach (['hours31', 'hours1'] as $k) $cfg[$k] = mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 40);
+    }
     Settings::save('season', $cfg);
     Http::redirect('/admin/season?saved=1');
 });

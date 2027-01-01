@@ -18,7 +18,8 @@ Http::get('/', function () {
     $ofDay = $find(fn ($b) => $b['slug'] === $shop['dayBouquet']) ?? ($fresh[0] ?? null) ?? ($all[0] ?? null);
     // Сезонный раздел «Зимнее настроение» / «Новый год» (Season) остаётся первым блоком после первого экрана.
     // Первый экран при этом ведёт в основной каталог и показывает обычные букеты: сезон не должен прятать ассортимент.
-    $season = Season::sectionOn() ? Season::orderBouquets(Catalog::filter($all, ['section' => Season::SECTION])) : [];
+    $season = Season::sectionOn() ? Catalog::filter($all, ['section' => Season::sectionKey()]) : [];
+    if (Season::themeOn()) $season = Season::orderBouquets($season);
     // Плитка «Весь каталог» — три разных букета рядом: вертикальные фото так обрезаются меньше, чем одно на всю ширину.
     // Пока сезон включён, специально не берём сюда зимнюю коллекцию: она уже показана отдельным блоком ниже.
     $tileCatalog = array_values(array_filter($all, fn ($b) => !in_array(Season::SECTION, $b['sections'] ?? [], true)));

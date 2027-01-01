@@ -18,9 +18,10 @@ $heroFacts = [
     ['Кризал', 'подкормка в подарок'],
     ['−' . $delivery['pickupDiscountPct'] . '%', 'самовывоз: ' . $shopNames],
 ];
-// Новогоднее оформление и сезонный раздел (Season, админка → «Новый год»)
+// Новогоднее оформление и сезонный раздел (Season, админка → «Оформление сайта»)
 $ny = Season::themeOn();
 $phase = Season::phase();
+$edition = Season::edition();
 $sec = $season ? Season::current() : null;
 $countdown = $ny ? Season::countdown() : '';
 $nyCfg = Season::cfg();
@@ -31,6 +32,38 @@ $cards = [
     ['card', 'Подкормка и открытка', 'Подкормку кладём <span class="gift">в подарок</span> к каждому букету, открытку подпишем бесплатно, если нужна.', false],
 ];
 ?>
+<?php if (isset($edition['cover'])): ?>
+  <section class="wrap edition-wrap">
+    <div class="edition-hero">
+      <div class="edition-copy">
+        <h1 class="eyebrow">Доставка цветов в Минске</h1>
+        <div class="edition-title"><?= e($edition['title']) ?><br><span class="script"><?= e($edition['accent']) ?></span></div>
+        <p><?= e($edition['intro']) ?></p>
+        <div class="row edition-actions">
+          <a class="btn btn-lg" href="<?= e(Season::url()) ?>"><?= e($edition['cta']) ?> <span class="edition-arrow" aria-hidden="true"></span></a>
+          <a class="edition-link" href="/catalog">Весь каталог</a>
+        </div>
+      </div>
+      <a class="edition-art" href="<?= e(Season::url()) ?>" aria-label="<?= e($edition['cta']) ?>">
+        <img fetchpriority="high" src="<?= View::asset($edition['cover']) ?>" alt="">
+      </a>
+    </div>
+    <ul class="edition-facts"><?php foreach ($heroFacts as [$big,$note]): ?><li><b><?= e($big) ?></b> <?= e($note) ?></li><?php endforeach ?></ul>
+    <?php if ($ofDay): ?>
+      <a class="edition-day" href="/bouquet/<?= e(rawurlencode($ofDay['slug'])) ?>">
+        <img src="<?= e($ofDay['photos'][0]) ?>" alt=""<?= ShopView::pos($ofDay['photoPos'][0] ?? null) ?>>
+        <span><small>Букет дня</small><?= e($ofDay['name']) ?></span>
+        <b><?= ShopView::byn($ofDay['priceKop']) ?> →</b>
+      </a>
+    <?php endif ?>
+    <?php if (!$season): ?>
+      <div class="edition-request">
+        <h2 class="h2">Букет <span class="script">на заказ</span></h2>
+        <a href="<?= e($shop['telegram']) ?>" target="_blank" rel="noopener" class="btn btn-outline">Уточнить наличие у флориста ↗</a>
+      </div>
+    <?php endif ?>
+  </section>
+<?php else: ?>
 <section class="wrap hero-wrap">
   <div class="hero">
     <div class="hero-main">
@@ -90,12 +123,13 @@ $cards = [
     </a>
   </div>
 </section>
+<?php endif ?>
 
 <?php if ($sec): /* Сезонный раздел — первым блоком после первого экрана */ ?>
-  <section class="section ny-section">
+  <section class="section <?= $edition ? 'edition-section' : 'ny-section' ?>">
     <div class="row between sec-title" style="align-items: flex-end; gap: 16px">
-      <h2 class="h2"><?php if ($phase === 'winter'): ?>Зимнее <span class="script">настроение</span><?php else: ?>Новогодняя <span class="script">коллекция</span><?php endif ?></h2>
-      <a href="/catalog/<?= e($sec['slug']) ?>" class="chip chip-season"><?= Icons::get('snowflake', 16) ?>Весь раздел · <?= count($season) ?></a>
+      <h2 class="h2"><?php if ($edition): ?><?= e(implode(' ', Seo::LANDINGS[$edition['slug']]['h1'])) ?><?php elseif ($phase === 'winter'): ?>Зимнее <span class="script">настроение</span><?php else: ?>Новогодняя <span class="script">коллекция</span><?php endif ?></h2>
+      <a href="/catalog/<?= e($sec['slug']) ?>" class="chip chip-season"><?= Season::symbol(16) ?>Весь раздел · <?= count($season) ?></a>
     </div>
     <div class="grid grid-4">
       <?php foreach (array_slice($season, 0, 8) as $b) echo View::render('shop/_card', ['b' => $b]) ?>

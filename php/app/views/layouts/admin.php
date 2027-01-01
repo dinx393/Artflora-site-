@@ -10,7 +10,7 @@ $items = [
     '/admin/analytics' => ['Поведение', 'orders'],
     '/admin/stock' => ['Финансы', 'stock'],
     '/admin/delivery' => ['Доставка', 'delivery'],
-    '/admin/season' => ['Новый год', 'settings'],
+    '/admin/season' => ['Оформление сайта', 'settings'],
     '/admin/settings' => ['Настройки', 'settings'],
     '/admin/users' => ['Сотрудники', 'users'],
 ];

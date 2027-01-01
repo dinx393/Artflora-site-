@@ -19,6 +19,16 @@ final class Seo
     ];
 
     public const LANDINGS = [
+        'ranunkulyusy' => [
+            'filter' => ['section' => 'ranunculus'], 'h1' => ['Букеты с', 'ранункулюсами'],
+            'title' => 'Ранункулюсы в Минске — букеты с доставкой',
+            'description' => 'Букеты с ранункулюсами в Минске. Выберите оттенок и размер, получите фото букета перед отправкой.',
+        ],
+        '14-fevralya' => [
+            'filter' => ['section' => 'valentine'], 'h1' => ['Букеты к', '14 февраля'],
+            'title' => 'Букеты на 14 февраля с доставкой по Минску',
+            'description' => 'Цветы ко Дню влюблённых с доставкой по Минску. Подпишем открытку от руки и пришлём фото букета.',
+        ],
         // Сезонный раздел (Season, решение владельца 2026-11-12): до 25 декабря — «Зимнее настроение», потом — «Новый год».
         // Букеты одни и те же (sections = 'newyear'), второй адрес на это время ведёт на первый (routes/seo.php).
         'zimnee-nastroenie' => [
@@ -218,7 +228,7 @@ final class Seo
     // Адрес раздела по фильтру каталога, если ровно такой раздел есть: ['occasion' => 'wedding'] → /catalog/svadebnye-bukety
     public static function landingFor(array $filter): ?string
     {
-        if ($filter == ['section' => Season::SECTION]) return Season::current()['slug'];
+        if ($filter == ['section' => Season::SECTION]) return Season::PHASES[Season::phase()]['slug'];
         foreach (self::LANDINGS as $slug => $l) if ($l['filter'] == $filter) return $slug;
         return null;
     }
@@ -244,8 +254,10 @@ final class Seo
     // «Зимнее настроение» и «Новый год» — один раздел под двумя названиями: адрес, который сейчас не действует, ведёт на действующий
     public static function seasonRedirect(string $slug): ?string
     {
+        $section = self::LANDINGS[$slug]['filter']['section'] ?? '';
+        if (isset(Season::EDITIONS[$section])) return Season::design() === $section ? null : '/catalog';
         if (!in_array($slug, [Season::WINTER_SLUG, Season::NEWYEAR_SLUG], true)) return null;
-        $now = Season::current()['slug'];
+        $now = Season::PHASES[Season::phase()]['slug'];
         return $slug === $now ? null : "/catalog/$now";
     }
 

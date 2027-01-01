@@ -1,11 +1,65 @@
 <?php
-// Новогодний сезон (решение владельца 2026-11-12): оформление «Морозная вишня» и акцентный раздел.
-// Всё включается и выключается в админке → «Новый год» (настройка season), основной дизайн при этом не меняется.
-// Раздел один (bouquets.sections = 'newyear'), а название меняется само по дате (решение 2026-11-12):
-// до 25 декабря — «Зимнее настроение», с 25 декабря — «Новый год». Дату смены можно поменять в админке.
+// Активное оформление и его подборка. Зимние настройки совместимы со старым форматом.
 final class Season
 {
     public const SECTION = 'newyear';
+    public const DESIGNS = [
+        'classic' => 'Классика',
+        'ranunculus' => 'Ранункулюсы',
+        'valentine' => '14 февраля',
+        'newyear' => 'Новый год',
+    ];
+
+    public const EDITIONS = [
+        'ranunculus' => [
+            'cover' => 'img/ranunculus.webp',
+            'slug' => 'ranunkulyusy', 'label' => 'Ранункулюсы', 'cta' => 'Выбрать ранункулюсы',
+            'title' => 'Сезон', 'accent' => 'ранункулюсов',
+            'intro' => 'От сливочного до кораллового — подберём оттенок ранункулюсов и соберём букет к вашей дате.',
+            'rule' => 'По названию букета и цветам в составе',
+        ],
+        'valentine' => [
+            'cover' => 'img/valentine.webp',
+            'title' => '14 февраля', 'accent' => 'С любовью',
+            'intro' => 'Для тех, кому хочется сказать «люблю» впервые. И для тех, кому мы говорим это каждый день.',
+            'cta' => 'Выбрать букет',
+            'slug' => '14-fevralya', 'label' => '14 февраля',
+            'rule' => 'По отметке «Любимой» в карточке букета',
+        ],
+    ];
+
+    public static function design(): string
+    {
+        $cfg = self::cfg();
+        $key = $cfg['design'] ?? (!empty($cfg['theme']) ? 'newyear' : 'classic');
+        return isset(self::DESIGNS[$key]) ? $key : 'classic';
+    }
+
+    public static function edition(): ?array
+    {
+        return self::EDITIONS[self::design()] ?? null;
+    }
+
+    public static function sectionKey(): string
+    {
+        return self::edition() ? self::design() : self::SECTION;
+    }
+
+    public static function matches(array $b, string $key, ?array $selection): bool
+    {
+        if ($selection !== null) return isset($selection[(int) $b['id']]);
+        return match ($key) {
+            'ranunculus' => (bool) preg_match('/ран[ую]нкул|ranuncul|лютик азиатский/iu', implode(' ', [$b['name'], ...($b['flowerNames'] ?? [])])),
+            'valentine' => in_array('love', $b['occasions'] ?? [], true),
+            default => false,
+        };
+    }
+
+    public static function symbol(int $size): string
+    {
+        if (!self::edition()) return Icons::get('snowflake', $size);
+        return '<span aria-hidden="true" class="edition-symbol" style="font-size:' . $size . 'px">' . (self::design() === 'valentine' ? '♥' : '✿') . '</span>';
+    }
     public const WINTER_SLUG = 'zimnee-nastroenie';
     public const NEWYEAR_SLUG = 'novyj-god';
 
@@ -24,7 +78,7 @@ final class Season
     // Новогоднее оформление (снег, гирлянда, ёлки, иней)
     public static function themeOn(): bool
     {
-        return !empty(self::cfg()['theme']);
+        return self::design() === 'newyear';
     }
 
     public static function snowOn(): bool
@@ -40,7 +94,7 @@ final class Season
     // Раздел на виду: первым в меню, на главной и над каталогом
     public static function sectionOn(): bool
     {
-        return !empty(self::cfg()['section']);
+        return self::edition() !== null || (self::design() === 'newyear' && !empty(self::cfg()['section']));
     }
 
     // Когда оформление выключено, сезонный раздел «заморожен»: состав и порядок хранятся,
@@ -96,7 +150,7 @@ final class Season
     // Название, адрес и заголовок раздела сейчас
     public static function current(?DateTimeImmutable $now = null): array
     {
-        return self::PHASES[self::phase($now)];
+        return self::edition() ?? self::PHASES[self::phase($now)];
     }
 
     public static function url(): string

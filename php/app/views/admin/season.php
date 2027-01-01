@@ -1,14 +1,14 @@
 <?php
-// Новый год: оформление «Морозная вишня» и сезонный раздел (Season). Переменные: $cfg, $marked, $saved
 $phase = Season::phase();
-$cur = Season::current();
+$cur = Season::PHASES[$phase];
+$active = Season::design();
 $year = (int) Season::today()->format('Y');
 $switchValue = $year . '-' . $cfg['switchDate'];
 $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
 ?>
 <div class="stack" style="gap: 4px">
-  <h1>Новый год</h1>
-  <span class="muted">Праздничное оформление включается и выключается здесь. Основной дизайн сайта не меняется: сняли галочку — сайт сразу снова обычный.</span>
+  <h1>Оформление сайта</h1>
+  <span class="muted">Сейчас на сайте · <b><?= e(Season::DESIGNS[$active]) ?></b></span>
 </div>
 <style>
 .ny-check { display: flex; align-items: flex-start; gap: 10px; } .ny-check input { margin-top: 4px; flex: none; }
@@ -23,14 +23,51 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
 <?php if ($saved): ?><div class="card" style="background: #eef3e6">Сохранено. <a href="/" target="_blank">Открыть сайт →</a></div><?php endif ?>
 <form method="post" action="/admin/season" class="stack" style="gap: 20px">
   <?= Auth::csrfField() ?>
+  <link rel="stylesheet" href="<?= View::asset('css/appearance.css') ?>">
+  <div class="look-grid">
+    <?php foreach (Season::DESIGNS as $key => $name): ?>
+      <label class="look-option">
+        <input type="radio" name="design" value="<?= e($key) ?>" <?= $key === $active ? 'checked' : '' ?>>
+        <span class="look-preview look-<?= e($key) ?>"><?php if (isset(Season::EDITIONS[$key]['cover'])): ?>
+          <img src="<?= View::asset(Season::EDITIONS[$key]['cover']) ?>" alt="">
+        <?php elseif ($key === 'newyear'): ?><?= Season::trees('look-trees', '#fff', true) ?><?php else: ?>Artflora.by<?php endif ?></span>
+        <span><?= e($name) ?></span>
+      </label>
+    <?php endforeach ?>
+  </div>
+  <?php foreach (Season::EDITIONS as $key => $edition):
+      $manual = isset($cfg['picks'][$key]);
+      $selected = array_flip($cfg['picks'][$key] ?? []);
+  ?>
+    <fieldset class="card stack look-panel" data-look="<?= e($key) ?>" <?= $active === $key ? '' : 'hidden disabled' ?>>
+      <legend>Раздел «<?= e($edition['label']) ?>»</legend>
+      <span class="muted">Первый пункт в меню и подборка на главной · /catalog/<?= e($edition['slug']) ?></span>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label><input type="radio" name="selection-<?= e($key) ?>" value="auto" <?= !$manual ? 'checked' : '' ?>> Автоматически</label>
+        <label><input type="radio" name="selection-<?= e($key) ?>" value="manual" <?= $manual ? 'checked' : '' ?>> Вручную</label>
+      </div>
+      <input type="hidden" name="selection" value="<?= $manual ? 'manual' : 'auto' ?>">
+      <input type="hidden" name="picks" value="<?= e(Db::json(array_keys($selected))) ?>">
+      <span data-rule class="small muted"><?= e($edition['rule']) ?></span>
+      <input type="search" class="input" data-find placeholder="Найти букет по названию" aria-label="Найти букет" hidden>
+      <b data-count></b>
+      <div class="look-list">
+        <?php foreach ($choices as $b): $auto = Season::matches($b, $key, null); ?>
+          <label data-auto="<?= (int) $auto ?>" data-name="<?= e($b['name']) ?>">
+            <input type="checkbox" value="<?= (int) $b['id'] ?>" <?= ($manual ? isset($selected[$b['id']]) : $auto) ? 'checked' : '' ?>>
+            <img src="<?= e($b['photos'][0] ?? Catalog::PLACEHOLDER) ?>" loading="lazy" alt="">
+            <?= e($b['name']) ?>
+          </label>
+        <?php endforeach ?>
+      </div>
+      <span class="muted small" data-empty hidden>Пока нет подходящих букетов. В разделе можно будет написать флористу. Чтобы добавить букеты из каталога, выберите «Вручную».</span>
+    </fieldset>
+  <?php endforeach ?>
+  <fieldset data-look="newyear" class="stack look-panel" <?= $active === 'newyear' ? '' : 'hidden disabled' ?>>
   <div class="card stack" style="gap: 12px">
     <b>Оформление «Морозная вишня»</b>
-    <label class="ny-check"><input type="checkbox" name="theme" value="1" <?= $check('theme') ?>><span>Новогоднее оформление сайта<br><span class="small muted">Иней вместо розовых подложек, ёлки, сугроб в подвале, счётчик «дней до Нового года», в декабре — блок «Успеть к празднику» и «Для организаций»</span></span></label>
     <label class="ny-check" style="padding-left: 28px"><input type="checkbox" name="snow" value="1" <?= $check('snow') ?>> Падающий снег</label>
     <label class="ny-check" style="padding-left: 28px"><input type="checkbox" name="garland" value="1" <?= $check('garland') ?>> Гирлянда под шапкой</label>
-  </div>
-  <div class="card stack" style="gap: 12px">
-    <a href="/admin/delivery?day=<?= e(Slots::minskNow()['date']) ?>#days">Тарифы и закрытые интервалы по датам →</a>
   </div>
   <div class="card stack" style="gap: 12px">
     <b>Раздел «Зимнее настроение» / «Новый год»</b>
@@ -40,12 +77,12 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
       <input class="input" type="date" name="switchDate" value="<?= e($switchValue) ?>">
       <span class="small muted">До этого дня — «Зимнее настроение» (/catalog/<?= Season::WINTER_SLUG ?>), с него — «Новый год» (/catalog/<?= Season::NEWYEAR_SLUG ?>). Сейчас: <b><?= e($cur['label']) ?></b>. Меняется само, переключать не нужно.</span>
     </label>
-    <?php if (Season::editingOn()): ?>
+    <?php if (Season::editingOn() && $marked): ?>
       <div class="ny-bouquet-head">
         <span class="small muted">Добавляйте букеты в обычной карточке: «Разделы каталога» → «Зимнее настроение / Новый год». Здесь задаётся только их отдельный порядок. Общий каталог от этого не меняется.</span>
         <b><?= count($marked) ?> <?= e(Season::plural(count($marked), 'букет', 'букета', 'букетов')) ?></b>
       </div>
-      <?php if ($marked): ?>
+
         <div class="ny-bouquet-list" data-season-list>
           <?php foreach ($marked as $b): ?>
             <div class="ny-bouquet" data-season-id="<?= (int) $b['id'] ?>" draggable="true">
@@ -63,14 +100,8 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
           <?php endforeach ?>
         </div>
         <span class="small muted" data-season-message>Перетащите строку; на телефоне используйте стрелки. Порядок сохраняется сразу.</span>
-      <?php else: ?>
-        <div class="ny-frozen card small">Пока ни одного букета. Откройте нужный букет и отметьте зимний раздел — он сразу появится здесь.</div>
-      <?php endif ?>
     <?php else: ?>
-      <div class="ny-frozen card stack" style="gap:5px">
-        <b>Зимний список заморожен</b>
-        <span class="small muted">Сохранено <?= count($marked) ?> <?= e(Season::plural(count($marked), 'букет', 'букета', 'букетов')) ?> и их порядок. В карточках букетов зимняя плашка скрыта, поэтому её нельзя поставить случайно. Включите «Новогоднее оформление сайта» и сохраните — весь список вернётся без потерь.</span>
-      </div>
+        <span class="muted small">Отметьте зимний раздел в карточках букетов после включения темы.</span>
     <?php endif ?>
   </div>
   <div class="card stack" style="gap: 12px">
@@ -81,5 +112,9 @@ $check = fn (string $k) => !empty($cfg[$k]) ? 'checked' : '';
       <label class="stack" style="gap: 6px"><span>1 января</span><input class="input" name="hours1" value="<?= e($cfg['hours1']) ?>" placeholder="12:00–18:00" maxlength="40"></label>
     </div>
   </div>
-  <div><button class="btn btn-lg">Сохранить</button></div>
+  </fieldset>
+  <div class="row look-save">
+    <button class="btn btn-lg">Сохранить оформление</button>
+    <a href="/admin/delivery">Тарифы и интервалы доставки →</a>
+  </div>
 </form>

@@ -40,11 +40,12 @@ $ogImageUrl = Seo::absUrl($ogImage ?? '/assets/img/og.jpg');
 <link rel="stylesheet" href="<?= View::asset('css/fonts.css') ?>">
 <link rel="stylesheet" href="<?= View::asset('css/site.css') ?>">
 <?php /* Новогоднее оформление «Морозная вишня» — отдельный файл поверх site.css, включается в админке (Season) */ ?>
-<?php if (Season::themeOn() || Season::sectionOn()): ?><link rel="stylesheet" href="<?= View::asset('css/newyear.css') ?>"><?php endif ?>
+<?php if (Season::themeOn() || (Season::sectionOn() && !Season::edition())): ?><link rel="stylesheet" href="<?= View::asset('css/newyear.css') ?>"><?php endif ?>
 <?= $head ?? '' ?>
 <?= View::render('partials/counters', ['part' => 'head']) ?>
+<?php if (Season::edition()): ?><link rel="stylesheet" href="<?= View::asset('css/editions.css') ?>"><?php endif ?>
 </head>
-<body<?= Season::themeOn() ? ' class="ny"' : '' ?>>
+<body class="<?= Season::themeOn() ? 'ny' : e(Season::design()) ?>">
 <?= View::render('partials/header', ['shop' => $shop, 'delivery' => $delivery, 'contacts' => $contacts]) ?>
 <main><?= $content ?></main>
 <?= View::render('partials/footer', ['shop' => $shop, 'delivery' => $delivery]) ?>
